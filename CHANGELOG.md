@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.1 — 2026-11-30
+
+- Added standalone web app installation, branded PNG icons and install guidance.
+- Added verified offline app caching, app-scoped cleanup and user-confirmed updates that preserve editing sessions until reload.
+- Added phone layouts and larger touch controls.
+- Added a reproducible static build and GitHub Actions deployment with automated tests.
+- Retained local-only photo processing and existing JPEG/RAW-preview limitations. The prebuilt Windows installer ZIP remains 0.3.0.
+
 ## 0.3.0 — 2026-11-30
 
 - Rebranded the application as **Open Foto Touch** with the description **Fast Photo Editor**.

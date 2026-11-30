@@ -1,11 +1,21 @@
 # Open Foto Touch
 
 **Fast Photo Editor**  
-Version 0.3.0 · Free-to-use project · Local-first browser application
+Version 0.3.1 · Free-to-use project · Local-first browser application
 
 Open Foto Touch is intended to be a small, fast, straightforward photo editor for everyday corrections. The goal is to make common adjustments easy to find and quick to use, without the complexity and feature bloat of large creative suites.
 
-The application currently runs as a local HTML/CSS/JavaScript app in a modern browser. A per-user Windows shortcut installer is included. The codebase is browser-first, but the interface is still desktop-oriented; responsive phone/tablet layouts and installable PWA packaging are future work, not claims about this release.
+[Open the app](https://guardst7.github.io/open-foto-touch/) in Chrome, Edge or Safari. Version 0.3.1 adds an installable web app, offline loading and a layout that fits phone screens. Photos are processed on your device.
+
+## Install the web app
+
+- **Desktop Chrome/Edge or Android Chrome:** click **Install app**, or use the browser's install option. On Android it may be called **Add to Home screen**.
+- **iPhone/iPad:** open the link in Safari, choose **Share > Add to Home Screen**, and enable **Open as Web App** if offered.
+- Visit online once and wait for **Ready offline**. The installed editor can then open offline, edit locally selected files, and export JPEGs or save recipes.
+- Edits are held in memory. Export your photo and save a recipe before closing or updating; the app does not automatically save photos or recipes.
+- New releases wait while the app is open. Save your work, then select **Update app** and confirm the reload, or close all app windows and reopen. Browser storage eviction/clearing may require another online visit.
+
+The existing script-based Windows installer ZIP remains the older 0.3.0 desktop package. Installing the hosted web app is the recommended way to use 0.3.1.
 
 ## Important RAW limitation — read before using NEF files
 
@@ -67,6 +77,10 @@ Intended repository remote:
 
 The ZIP is a source snapshot; it does not contain a `.git` directory and does not push changes to GitHub. See `PROJECT_SETUP.md` for safe setup instructions, including what to do if the remote already contains commits.
 
+## Build and deployment
+
+`npm test`, `npm run check`, and `npm run build` validate and build `_site/`. GitHub Actions publishes this directory after a push to `main`. The build gives every app asset a SHA-256 digest and derives the offline release from its contents. The worker verifies the whole release before installation, caches only app files, and isolates its caches by app scope. Photos, exports and recipes are never cached by the worker.
+
 ## Source layout
 
 - `index.html` — UI markup, styles, application title and metadata.
@@ -96,11 +110,13 @@ Not implemented:
 - Editable camera-native RAW development parameters or Nikon-native save-back.
 - Nikon `.NKSC_PARAM` compatibility.
 - Full 16-bit/scene-linear processing, ICC color management, lens profiles or noise reduction.
-- Responsive mobile/tablet UI, PWA manifest/service worker, app-store packaging, or native mobile wrappers.
+- App-store packaging or native mobile wrappers. Responsive browser/PWA delivery is available; real iOS/Android installation still needs device verification.
 - Signed native Windows `.exe`/`.msi` installer.
 
 The next meaningful product milestone is verified full-resolution D5100 RAW processing and a correctly defined, non-destructive edit-save workflow—not more cosmetic features.
 
 ## Version
+
+0.3.1 — Installable PWA, verified offline app caching, consent-based updates and phone layouts.
 
 0.3.0 — Open Foto Touch branding, app icon, recipe identifier migration, and Windows installer migration from previous product names.

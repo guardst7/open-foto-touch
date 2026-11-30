@@ -1,0 +1,53 @@
+[hidden] { display: none !important; }
+.install-dialog { background:#171e24; color:#e6edf2; border:1px solid #52606b; border-radius:12px; padding:24px; width:min(480px,calc(100% - 32px)); font-size:16px; line-height:1.6; }
+.install-dialog::backdrop { background:rgba(0,0,0,.7); }
+.install-dialog h2 { font-size:22px; margin:0 0 12px; }
+.install-dialog p { margin:12px 0; }
+.install-dialog .btn { font-size:14px; min-height:44px; }
+.offline-status { white-space:nowrap; }
+.update-notice { position:fixed; z-index:40; bottom:40px; left:50%; transform:translateX(-50%); width:min(600px,calc(100% - 24px)); padding:12px 16px; display:flex; align-items:center; gap:12px; border:1px solid #947348; border-radius:10px; background:#29231d; box-shadow:var(--shadow); font-size:14px; }
+.update-notice .btn { flex-shrink:0; min-height:44px; font-size:14px; }
+#installAppBtn { white-space:nowrap; }
+@media (max-width:1200px) and (min-width:901px) {
+  .topbar { padding:10px 14px; gap:12px; flex-wrap:wrap; }
+  .top-actions { flex-wrap:wrap; }
+  .top-actions .pill,.top-actions .spacer { display:none; }
+  .app { grid-template-rows:auto 1fr 30px; }
+}
+@media (max-width:900px) {
+  body { overflow:auto; font-size:14px; }
+  .app { min-width:0; height:auto; min-height:100vh; min-height:100dvh; grid-template-rows:auto 1fr auto; }
+  .topbar { padding:14px; flex-wrap:wrap; gap:12px; }
+  .brand { min-width:0; }
+  .brand-name { font-size:14px; }
+  .brand-sub { font-size:11px; }
+  .top-actions { flex-basis:100%; flex-wrap:wrap; gap:8px; }
+  .top-actions .spacer,.top-actions .pill { display:none; }
+  .btn { min-height:44px; font-size:14px; padding:9px 12px; }
+  .workspace { display:flex; flex-direction:column; min-width:0; }
+  .stage { order:0; min-height:380px; }
+  .stage-head { height:auto; min-height:54px; padding:8px 12px; gap:8px; flex-wrap:wrap; }
+  .stage-tools .btn { min-height:40px; font-size:13px; }
+  .stage-wrap { flex:auto; height:45vh; height:45dvh; min-height:280px; padding:16px; }
+  .canvas-shell { height:100%; width:100%; box-shadow:none; }
+  #preview { max-height:100%; object-fit:contain; }
+  .dropzone { padding:28px 16px; width:min(540px,100%); }
+  .drop-copy { font-size:14px; }
+  .rightpanel { order:1; border:0; border-top:1px solid var(--line); overflow:visible; padding:20px; }
+  .leftpanel { order:2; border:0; border-top:1px solid var(--line); overflow:visible; padding:20px; }
+  .panel-title,.group-title { font-size:12px; }
+  .control-label { font-size:16px; }
+  .control-value { font-size:14px; }
+  .control { margin-bottom:24px; }
+  .range { height:8px; margin:12px 0; touch-action:pan-y; }
+  .range::-webkit-slider-thumb { width:24px; height:24px; }
+  .range::-moz-range-thumb { width:20px; height:20px; }
+  .range-ends,.control-note,.hint,.camera-key,.kv .k,.kv .v,.camera-value,.empty-camera { font-size:13px; }
+  .select-control { min-height:44px; font-size:16px; }
+  .footer { padding:12px; gap:12px; flex-wrap:wrap; font-size:12px; }
+  .footer-dot { display:none; }
+  .footer-right { margin-left:0; }
+  .notice { font-size:13px; }
+  .update-notice { bottom:12px; flex-wrap:wrap; }
+  .toast { max-width:calc(100% - 24px); font-size:14px; }
+}

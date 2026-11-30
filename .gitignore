@@ -1,5 +1,6 @@
 # Node / local tooling
 node_modules/
+_site/
 npm-debug.log*
 *.log
 

@@ -1,3 +1,17 @@
+# Web app verification — Open Foto Touch 0.3.1
+
+Date: 2026-11-30
+
+- `npm test`: 19 passed, including the original 14 parser, image-processing and package checks.
+- `npm run check`: all five JavaScript source/build files passed syntax checks.
+- `npm run build`: produced a scoped static app with ten verified offline files.
+- PWA checks cover manifest URLs and icon dimensions, the complete offline asset inventory, launch queries, offline cache reads, exclusion of photos/recipes/other apps, rejection of mixed deployments, scoped cache cleanup and explicit update activation.
+- Browser QA: loaded the built app, stopped its HTTP server, reloaded successfully from the offline cache, opened a local JPEG, adjusted exposure and exported a JPEG while the server remained unavailable. The 390px layout had no horizontal overflow.
+- Full-resolution RAW development and Nikon-native adjustment save-back remain outside the implementation. NEF automated tests still use a synthetic fixture.
+- Real iOS/Android installation and the separate script-based Windows installer lifecycle have not been verified on physical devices. The historical 0.3.0 report follows.
+
+---
+
 # Test report — Open Foto Touch 0.3.0
 
 Date: 2026-11-30

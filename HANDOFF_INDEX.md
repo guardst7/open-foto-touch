@@ -1,3 +1,5 @@
+> 2026-11-30 update: the hosted web app is now version 0.3.1. See README.md and TEST_REPORT.md for the PWA build, installation, offline caching and phone layout. Historical handoff documents below describe 0.3.0; mobile/PWA delivery is no longer future work. Full RAW development remains unimplemented. The prebuilt Windows ZIP is still 0.3.0.
+
 # Open Foto Touch 0.3.0 — handoff index
 
 Start with `docs/DEVELOPER_HANDOFF.md` for product intent, non-negotiable requirements, current limitations, installer behavior, test status, and next milestones.

@@ -1,11 +1,12 @@
 {
   "name": "open-foto-touch",
-  "version": "0.3.0",
+  "version": "0.3.1",
   "private": true,
   "description": "Open Foto Touch — Fast Photo Editor. A lightweight, local-first photo editor prototype.",
   "scripts": {
     "test": "node --test",
-    "check": "node --check core.js && node --check app.js"
+    "check": "node --check core.js && node --check app.js && node --check pwa.js && node --check sw-template.js && node --check build-site.cjs",
+    "build": "node build-site.cjs"
   },
   "engines": {
     "node": ">=18"

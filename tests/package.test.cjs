@@ -10,7 +10,7 @@ test('current application branding is Open Foto Touch — Fast Photo Editor', ()
   const html = read('index.html');
   assert.match(html, /<title>Open Foto Touch — Fast Photo Editor<\/title>/);
   assert.match(html, /OPEN FOTO TOUCH/);
-  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.0/);
+  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.1/);
   assert.match(html, /name="application-name" content="Open Foto Touch"/);
   assert.match(html, /assets\/open-foto-touch\.svg/);
   assert.match(html, /Nikon MakerNote/); // vendor terminology is retained only for technical metadata
@@ -33,13 +33,13 @@ test('new adjustment recipe ID is saved while both previous IDs remain readable'
   assert.match(app, /'photo-desk-editor-recipe'/);
   assert.match(app, /'nikon-photo-desk-recipe'/);
   assert.match(app, /This is not a supported Open Foto Touch recipe/);
-  assert.match(app, /appVersion: '0\.3\.0'/);
+  assert.match(app, /appVersion: '0\.3\.1'/);
 });
 
 test('Windows installer installs current brand and migrates both previous product folders', () => {
   const installer = read('install.ps1');
   assert.match(installer, /\$productName = 'Open Foto Touch'/);
-  assert.match(installer, /\$productVersion = '0\.3\.0'/);
+  assert.match(installer, /\$productVersion = '0\.3\.1'/);
   assert.match(installer, /Join-Path \$programsRoot \$productName/);
   assert.match(installer, /already installed\. Updating\/repairing/);
   assert.match(installer, /\.staging/);
@@ -65,7 +65,7 @@ test('uninstaller targets only the current application install and shortcuts', (
 test('project metadata and repository target match the chosen project folder', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.name, 'open-foto-touch');
-  assert.equal(pkg.version, '0.3.0');
+  assert.equal(pkg.version, '0.3.1');
   assert.match(read('PROJECT_SETUP.md'), /https:\/\/github\.com\/guardst7\/open-foto-touch\.git/);
   assert.match(read('PROJECT_SETUP.md'), /folder named exactly `open-foto-touch`/);
 });
