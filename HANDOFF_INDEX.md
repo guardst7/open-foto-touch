@@ -1,14 +1,19 @@
-> 2026-11-30 update: the hosted web app is now version 0.3.1. See README.md and TEST_REPORT.md for the PWA build, installation, offline caching and phone layout. Historical handoff documents below describe 0.3.0; mobile/PWA delivery is no longer future work. Full RAW development remains unimplemented. The prebuilt Windows ZIP is still 0.3.0.
+# Open Foto Touch 0.3.1 — handoff index
 
-# Open Foto Touch 0.3.0 — handoff index
+Updated: 2026-11-30
 
-Start with `docs/DEVELOPER_HANDOFF.md` for product intent, non-negotiable requirements, current limitations, installer behavior, test status, and next milestones.
+Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
-- User guide and scope: `README.md`
-- Local setup and GitHub remote: `PROJECT_SETUP.md`
-- Windows install/update/uninstall: `docs/INSTALL_AND_UPGRADE.md`
-- Architecture and processing path: `docs/TECHNICAL_OVERVIEW.md`
-- Automated test status and caveats: `TEST_REPORT.md`
-- Version history: `CHANGELOG.md`
+| Document | Purpose |
+| --- | --- |
+| [Developer handoff](docs/DEVELOPER_HANDOFF.md) | Release status, constraints, source map, verification and priorities |
+| [Design](docs/DESIGN.md) | User flows, layouts, controls, visual language and saving/install expectations |
+| [Architecture](docs/ARCHITECTURE.md) | Runtime/data flow, recipes, offline cache, build, deployment and risks |
+| [Technical overview](docs/TECHNICAL_OVERVIEW.md) | Short system introduction and links to detailed references |
+| [README](README.md) | User guide, installation and current scope |
+| [Project setup](PROJECT_SETUP.md) | Local setup and repository context |
+| [Windows install/update/uninstall](docs/INSTALL_AND_UPGRADE.md) | Separate script-based installer lifecycle |
+| [Test report](TEST_REPORT.md) | Verified checks and unverified scenarios |
+| [Changelog](CHANGELOG.md) | Version history |
 
-Run tests with `npm test` from this directory. The current build is not a full RAW developer: NEF processing currently uses an embedded JPEG preview. Real D5100 NEF validation and a verified high-bit-depth RAW workflow are the next major milestones.
+Version 0.3.1 is [published](https://guardst7.github.io/open-foto-touch/) with PWA installation, offline app loading and phone layouts. Full RAW development remains unimplemented. The prebuilt Windows installer ZIP remains 0.3.0. Work in `C:\Repos\open-foto-touch`, test, commit locally and push through normal Git.

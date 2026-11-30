@@ -19,7 +19,7 @@ The existing script-based Windows installer ZIP remains the older 0.3.0 desktop 
 
 ## Important RAW limitation — read before using NEF files
 
-**Version 0.3.0 is not a full RAW developer.** It edits JPEGs at their decoded dimensions and edits the embedded JPEG preview extracted from supported TIFF-based RAW containers.
+**Version 0.3.1 is not a full RAW developer.** It edits JPEGs at their decoded dimensions and edits the embedded JPEG preview extracted from supported TIFF-based RAW containers.
 
 - Supported input extensions are `.jpg`, `.jpeg`, `.nef`, `.nrw`, and `.dng`.
 - For NEF/NRW/DNG files, the application parses TIFF directories and selects a recognized embedded JPEG preview when present. It does not demosaic or develop the original RAW sensor data.
@@ -90,7 +90,9 @@ The ZIP is a source snapshot; it does not contain a `.git` directory and does no
 - `tests/` — Node.js automated tests and synthetic fixtures.
 - `install.ps1`, `install.cmd` — per-user Windows installer, update/repair and previous-name migration.
 - `uninstall.ps1`, `uninstall.cmd` — per-user uninstaller.
-- `docs/DEVELOPER_HANDOFF.md` — project continuity, product requirements and next milestones.
+- [Developer handoff](docs/DEVELOPER_HANDOFF.md) — published status, constraints, validation and next milestones.
+- [Design](docs/DESIGN.md) — user flows, interface decisions and product expectations.
+- [Architecture](docs/ARCHITECTURE.md) — components, data flow, offline caching and deployment.
 
 ## Current scope and known gaps
 

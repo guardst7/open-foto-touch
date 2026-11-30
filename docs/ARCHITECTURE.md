@@ -1,0 +1,127 @@
+# Architecture — Open Foto Touch
+
+Updated: 2026-11-30 · Describes implemented version **0.3.1**
+
+## System boundary
+
+Open Foto Touch is a static HTML/CSS/JavaScript app served by GitHub Pages. The browser reads local files selected by the user, parses/processes them and downloads new output files. There is no application backend, database, account system or photo-upload endpoint.
+
+Node.js is development/build tooling, not a production server. GitHub Actions validates and builds the release. A service worker caches the app shell; it does not persist photos or editing state.
+
+```mermaid
+flowchart LR
+    Files[Local photo / recipe] --> UI[app.js: editing session]
+    UI --> Core[core.js: parsing and pixel transforms]
+    UI --> Canvas[Browser image decode and canvas]
+    Core --> Canvas
+    Canvas --> Outputs[JPEG download]
+    UI --> Recipe[Recipe download]
+    Page[index.html + pwa.css] --> UI
+    PWA[pwa.js: install and updates] --> Worker[Generated service-worker.js]
+    Pages[GitHub Pages: static app files] --> Page
+    Pages --> Worker
+    Worker <--> Cache[Cache Storage: app files only]
+```
+
+## Component responsibilities
+
+| Component | Responsibility |
+| --- | --- |
+| `index.html` | DOM, metadata, original desktop styles, controls, file inputs and install-help dialog. Loads core, controller, then installation controller. |
+| `pwa.css` | Responsive overrides and install/update presentation. |
+| `core.js` | Browser/CommonJS `OpenFotoTouchCore`: TIFF/EXIF and selected Nikon MakerNote parsing, preview extraction, JPEG EXIF helpers and pixel transforms. |
+| `app.js` | DOM events, editing state, file reading, decoder selection, canvas preview/export, sharpening, recipes and downloads. |
+| `pwa.js` | Install events/guidance, worker registration, offline status and consent-based reload. |
+| Manifest and icons | App identity, relative scope/start URL, standalone display, theme and installation images. |
+| `sw-template.js` | Worker source: verifies/caches a complete release, serves known assets and controls activation. |
+| `build-site.cjs` | Builds a ten-file app inventory plus the generated worker into `_site/`. |
+| `.github/workflows/pages.yml` | Tests, checks, builds and deploys `_site/` on main pushes/manual dispatch. |
+| Windows scripts | Separate per-user shortcut installer, update and uninstall route. |
+
+## Loading and session state
+
+`app.js` keeps the selected file, filename/type, source/preview bytes, parsed metadata, retained EXIF, decoded image, settings and render/comparison flags in a closure. This is page memory, not localStorage, IndexedDB or server state.
+
+`loadFile()` increments a generation counter so an older asynchronous load cannot replace a newer selection. It reads `File.arrayBuffer()` and selects a path by extension/type:
+
+1. JPEG: retain bytes and read available EXIF with `parseJpegMetadata()`.
+2. NEF/NRW/DNG: use `parseTiff()` to locate an embedded JPEG and inspect metadata; fill missing common fields from preview EXIF when available.
+3. Decode through `createImageBitmap()` with orientation handling, falling back to an `Image`/object URL path when that API is unavailable.
+4. Close the old bitmap when supported, install new state, reset settings, populate the UI and enable editing/export.
+
+The `isNEF` flag represents all supported RAW-container extensions; current shared-path UI wording says NEF preview. No RAW sensor decoding occurs. Compatibility depends on recognized file layouts and needs genuine camera samples.
+
+## Rendering and export
+
+`requestAnimationFrame()` coalesces preview rendering. Each render starts from the decoded source with current settings or defaults for original comparison; adjustments are not repeatedly baked into source pixels.
+
+`renderToCanvas()` downsamples when given a maximum dimension. Preview sizing uses stage bounds with a maximum-dimension budget between 800 and 1700 pixels, without enlarging smaller sources. `core.js` transforms 8-bit display-RGB `ImageData`; `app.js` then applies optional canvas-based unsharp-mask-style sharpening.
+
+Export renders without a size cap, encodes JPEG at quality 0.94, optionally reinserts retained EXIF APP1 with normalized orientation, and downloads `<stem>_edited.jpg`. For RAW inputs, full dimensions mean the embedded preview, not sensor resolution. Original files are not overwritten.
+
+There is no high-bit-depth/scene-linear RAW processing, ICC-aware color management, lens correction or noise-reduction pipeline. Full-dimension export and sharpening allocate several canvas/pixel buffers on the main thread; large inputs can cause stalls or memory pressure.
+
+## Recipe contract
+
+Saved `.rpd.json` files use this structure (settings abbreviated):
+
+```json
+{
+  "format": "open-foto-touch-recipe",
+  "version": 1,
+  "appVersion": "0.3.1",
+  "sourceFile": "example.jpg",
+  "sourceType": "JPG",
+  "savedAt": "<ISO timestamp>",
+  "settings": { "exposure": 0, "pictureControl": "Standard" }
+}
+```
+
+Saving writes the full settings object. Loading accepts the current format and both legacy version-1 identifiers: `photo-desk-editor-recipe` and `nikon-photo-desk-recipe`. Numeric settings are converted, checked for finite values and clamped; presets use an allowlist. Unspecified settings retain current values.
+
+Recipes contain neither photo bytes nor a cryptographic source identity. Loading applies settings without reopening or verifying the named file. A subsequent photo load resets settings, so the intended continuation flow is **open source, then load recipe**. These are not Nikon-native sidecars.
+
+## Offline build and integrity
+
+The builder copies an explicit inventory: HTML, core/controller/install scripts, PWA CSS, manifest, three PNG icons and SVG favicon. It emits `.nojekyll` and generated `service-worker.js` as well. Tests, installers and repository documentation are excluded from the build inventory.
+
+Each inventory file receives a SHA-256 digest. The release ID is the first 20 hex characters of a hash over the worker-template digest and ordered inventory. Asset/worker changes therefore change the release; documentation-only changes do not. Byte-level line endings can produce different Windows and Linux build hashes: compare against the actual deployed build rather than assuming a local preview hash matches CI.
+
+The `// BUILD_DATA` marker is replaced with `RELEASE` and `INVENTORY` constants. Build into a separate directory, normally `_site/`. Use a fresh output directory for release packaging: the builder writes its inventory but does not remove unrelated pre-existing files.
+
+## Service-worker lifecycle
+
+1. **Install:** fetch every inventory entry with cache reload, a release query parameter and redirects disallowed. Require successful responses and matching SHA-256 bytes for all assets before writing the new cache. A cache-write failure deletes the partial new cache.
+2. **Wait:** installation does not call `skipWaiting()`; existing editing windows can finish on the active worker.
+3. **Activate:** clean old caches only under `open-foto-touch:<registration scope>:` and claim clients. Other apps and other scopes' caches are preserved.
+4. **Fetch:** handle only GETs in the app scope whose normalized URL belongs to the inventory. Root navigation maps to `index.html`; queries/fragments are normalized. Return the cached asset or redownload with digest verification. Local blobs, photos, recipes and other URLs are not handled by this cache policy.
+5. **Explicit update:** an `activate-update` message requests `skipWaiting()`. `pwa.js` sends it after Update app confirmation, and its controller-change handler reloads only the window that requested the reload.
+
+An old release remains usable if a candidate fails integrity verification. Waiting updates can remain until clients close or consent. Storage eviction/clearing may remove cached assets and require another online visit. This is application-file caching, not image storage or session backup.
+
+## Installation controller
+
+`pwa.js` enables install/offline logic for HTTP(S), leaving the Windows file-based launcher outside that path. Worker registration requires a secure context and supporting browser; localhost is appropriate for development.
+
+The controller captures `beforeinstallprompt`, hides install UI in standalone mode/after installation, and supplies guidance without a native prompt. It registers `./service-worker.js` with `updateViaCache: 'none'`, waits for readiness and reports Ready offline or Offline · ready using browser connectivity signals. It checks for updates when the app becomes visible while online. Registration/storage failure leaves online editing available.
+
+## Deployment and rollback
+
+Production is https://guardst7.github.io/open-foto-touch/. Pages is configured to **GitHub Actions**. On `main` pushes/manual dispatch, Node.js 22 runs:
+
+```text
+checkout -> npm test -> npm run check -> npm run build
+         -> configure Pages -> upload _site -> deploy Pages
+```
+
+Workflow permissions are `contents: read`, `pages: write` and `id-token: write`. The `github-pages` concurrency group cancels older in-progress runs. The application requires no runtime dependencies or application secrets.
+
+Develop and commit in `C:\Repos\open-foto-touch`, push through normal Git, then verify workflow success and the live release. Keep generated output untracked. A reviewed revert and push rebuilds the selected source as another deployment. There is no in-app rollback button, and a full production rollback drill has not yet been performed.
+
+## Tests and technical risks
+
+The 0.3.1 baseline has 19 passing Node tests: seven core, seven package/compatibility and five PWA/build checks. Syntax checks cover the core, controller, install controller, worker template and builder. Simulated worker/cache tests do not replace browser installation or multi-window update validation.
+
+Browser checks demonstrated offline reload/local JPEG editing/export with the preview server stopped, no horizontal overflow at 390px and live 0.3.1/Ready offline after deployment. Physical mobile installation, standalone windows, constrained-device memory, full accessibility and the Windows installer lifecycle remain to be verified.
+
+Relevant extension risks include genuine RAW sample coverage, recipe source identity/round trips, failed-load/session cleanup, main-thread processing cost, metadata correctness, storage eviction and multi-window updates. See [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for priorities and [DESIGN.md](DESIGN.md) for product constraints.
