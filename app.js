@@ -1,0 +1,397 @@
+(function () {
+  'use strict';
+
+  const $ = id => document.getElementById(id);
+  const SETTINGS_DEFAULT = Object.freeze({ exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, pictureControl: 'Standard', temperature: 0, tint: 0, saturation: 0, sharpness: 0 });
+  const CONTROL_LABELS = {
+    exposure: v => `${Number(v).toFixed(1)} EV`, brightness: v => String(Math.round(v)), contrast: v => String(Math.round(v)),
+    highlights: v => String(Math.round(v)), shadows: v => String(Math.round(v)), temperature: v => String(Math.round(v)),
+    tint: v => String(Math.round(v)), saturation: v => String(Math.round(v)), sharpness: v => String(Math.round(v))
+  };
+  const LIMITS = {
+    exposure: [-3, 3], brightness: [-100, 100], contrast: [-100, 100], highlights: [-100, 100], shadows: [-100, 100],
+    temperature: [-100, 100], tint: [-100, 100], saturation: [-100, 100], sharpness: [0, 100]
+  };
+  const state = {
+    file: null, fileName: '', fileType: '', isNEF: false, sourceImage: null, previewBytes: null,
+    sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
+    showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0
+  };
+
+  function setStatus(text) { $('footerStatus').textContent = text; }
+  function showToast(message, kind) {
+    const node = $('toast');
+    node.textContent = message;
+    node.style.borderColor = kind === 'error' ? '#8a4c48' : '';
+    node.style.background = kind === 'error' ? '#38211f' : '';
+    node.style.color = kind === 'error' ? '#f2d1cc' : '';
+    node.classList.add('show');
+    clearTimeout(showToast.timer);
+    showToast.timer = setTimeout(() => node.classList.remove('show'), 2500);
+  }
+  function setEnabled(enabled) {
+    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn'].forEach(id => { $(id).disabled = !enabled; });
+  }
+  function formatBytes(n) {
+    if (!Number.isFinite(n)) return '—';
+    if (n < 1024) return `${n} B`;
+    if (n < 1024 * 1024) return `${(n / 1024).toFixed(1)} KB`;
+    return `${(n / (1024 * 1024)).toFixed(2)} MB`;
+  }
+  function escapeHtml(s) {
+    return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  async function decodeJpeg(bytes) {
+    const blob = new Blob([bytes], { type: 'image/jpeg' });
+    if (typeof createImageBitmap === 'function') {
+      const bitmap = await createImageBitmap(blob, { imageOrientation: 'from-image' });
+      return bitmap;
+    }
+    const url = URL.createObjectURL(blob);
+    try {
+      const image = new Image();
+      image.decoding = 'async';
+      image.src = url;
+      await image.decode();
+      return image;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  async function loadFile(file) {
+    if (!file) return;
+    const generation = ++state.loadGeneration;
+    setStatus('Opening photo…');
+    $('fileName').textContent = file.name;
+    try {
+      const arrayBuffer = await file.arrayBuffer();
+      if (generation !== state.loadGeneration) return;
+      const ext = (file.name.split('.').pop() || '').toLowerCase();
+      const isNEF = ['nef', 'nrw', 'dng'].includes(ext);
+      let parsed, previewBytes;
+      if (isNEF) {
+        parsed = OpenFotoTouchCore.parseTiff(arrayBuffer, 0);
+        if (!parsed.preview || !parsed.preview.bytes) {
+          throw new Error('No embedded JPEG preview was found in this RAW file. This build supports NEF files that contain a standard embedded JPEG preview.');
+        }
+        previewBytes = parsed.preview.bytes;
+        const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
+        parsed.exifSegment = previewMeta.exifSegment || null;
+        // If the NEF IFD did not provide a date or common shooting field, fill that gap from its embedded preview.
+        const present = new Set((parsed.metadata || []).map(x => x.label));
+        for (const item of (previewMeta.metadata || [])) {
+          if (!present.has(item.label)) parsed.metadata.push(item);
+        }
+      } else if (['jpg', 'jpeg'].includes(ext) || file.type === 'image/jpeg') {
+        previewBytes = new Uint8Array(arrayBuffer);
+        parsed = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
+      } else {
+        throw new Error('Unsupported file type. Open a JPEG or Nikon NEF/NRW file.');
+      }
+      const image = await decodeJpeg(previewBytes);
+      if (generation !== state.loadGeneration) { if (image.close) image.close(); return; }
+
+      if (state.sourceImage && typeof state.sourceImage.close === 'function') state.sourceImage.close();
+      state.file = file;
+      state.fileName = file.name;
+      state.fileType = ext.toUpperCase();
+      state.isNEF = isNEF;
+      state.sourceImage = image;
+      state.previewBytes = new Uint8Array(previewBytes);
+      state.sourceBytes = new Uint8Array(arrayBuffer);
+      state.parsed = parsed;
+      state.exifSegment = parsed.exifSegment || null;
+      state.settings = { ...SETTINGS_DEFAULT };
+      state.showOriginal = false;
+      syncControls();
+      renderLoadedState(file);
+      renderPreview();
+      setEnabled(true);
+      setStatus(isNEF ? 'NEF preview opened' : 'JPEG opened');
+      showToast(isNEF ? 'NEF preview loaded' : 'Photo opened');
+    } catch (error) {
+      if (generation !== state.loadGeneration) return;
+      setStatus('Could not open photo');
+      showToast(error && error.message ? error.message : 'The file could not be opened.', 'error');
+      $('fileName').textContent = 'No photo selected';
+      throw error;
+    }
+  }
+
+  function renderLoadedState(file) {
+    $('dropzone').classList.add('hidden');
+    $('canvasShell').classList.remove('hidden');
+    $('fileName').textContent = state.fileName;
+    $('fileType').textContent = state.isNEF ? `${state.fileType} · PREVIEW` : `${state.fileType} · FULL IMAGE`;
+    $('fileInfo').innerHTML = `<div class="k">Image size</div><div class="v">${state.sourceImage.width} × ${state.sourceImage.height}</div><div class="k">File size</div><div class="v">${formatBytes(file.size)}</div>`;
+    $('sourceHint').textContent = state.isNEF
+      ? 'The embedded JPEG preview is being edited. Original NEF data stays untouched.'
+      : 'Full-resolution JPEG editing. The original file is never overwritten.';
+    $('stageStatus').textContent = state.isNEF ? 'NEF PREVIEW' : 'JPEG';
+    $('stageStatus').classList.remove('hidden');
+    $('nefNotice').classList.toggle('show', state.isNEF);
+    renderMetadata(state.parsed);
+  }
+
+  function renderMetadata(parsed) {
+    const metadata = (parsed && parsed.metadata) || [];
+    const camera = $('cameraInfo');
+    if (!metadata.length) {
+      camera.className = 'empty-camera';
+      camera.textContent = 'No standard EXIF camera information was found in this file.';
+    } else {
+      camera.className = 'camera-list';
+      camera.innerHTML = metadata.map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.label)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
+    }
+    const maker = (parsed && parsed.nikonSettings) || [];
+    const makerNode = $('makerInfo');
+    if (!maker.length) {
+      makerNode.className = 'empty-camera';
+      makerNode.textContent = 'No Nikon MakerNote fields were decoded. Some NEF files keep these values in camera-specific records that are not exposed in this preview.';
+    } else {
+      makerNode.className = 'camera-list';
+      makerNode.innerHTML = maker.slice(0, 28).map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.name)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
+      if (maker.length > 28) makerNode.innerHTML += `<div class="hint">${maker.length - 28} additional MakerNote fields not shown.</div>`;
+    }
+  }
+
+  function syncControls() {
+    for (const [key, value] of Object.entries(state.settings)) {
+      const input = $(key);
+      if (!input) continue;
+      input.value = value;
+      if (CONTROL_LABELS[key]) $(`${key}Value`).textContent = CONTROL_LABELS[key](value);
+    }
+  }
+
+  function applyAdjustments(imageData, settings) {
+    return OpenFotoTouchCore.adjustPixels(imageData, settings);
+  }
+
+  function renderToCanvas(image, settings, maxDimension) {
+    const srcW = image.width || image.naturalWidth;
+    const srcH = image.height || image.naturalHeight;
+    const scale = maxDimension ? Math.min(1, maxDimension / Math.max(srcW, srcH)) : 1;
+    const width = Math.max(1, Math.round(srcW * scale));
+    const height = Math.max(1, Math.round(srcH * scale));
+    const canvas = document.createElement('canvas');
+    canvas.width = width; canvas.height = height;
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, width, height);
+    const imageData = ctx.getImageData(0, 0, width, height);
+    applyAdjustments(imageData, settings);
+    ctx.putImageData(imageData, 0, 0);
+
+    const sharpness = Math.max(0, Math.min(100, Number(settings.sharpness) || 0));
+    if (sharpness > 0) {
+      const amount = sharpness / 100 * 1.75;
+      const original = ctx.getImageData(0, 0, width, height);
+      const blurCanvas = document.createElement('canvas');
+      blurCanvas.width = width; blurCanvas.height = height;
+      const blurCtx = blurCanvas.getContext('2d', { willReadFrequently: true });
+      blurCtx.filter = 'blur(1.1px)';
+      blurCtx.drawImage(canvas, 0, 0);
+      blurCtx.filter = 'none';
+      const blurred = blurCtx.getImageData(0, 0, width, height);
+      const out = original.data, soft = blurred.data;
+      for (let i = 0; i < out.length; i += 4) {
+        out[i] = Math.max(0, Math.min(255, out[i] + (out[i] - soft[i]) * amount));
+        out[i + 1] = Math.max(0, Math.min(255, out[i + 1] + (out[i + 1] - soft[i + 1]) * amount));
+        out[i + 2] = Math.max(0, Math.min(255, out[i + 2] + (out[i + 2] - soft[i + 2]) * amount));
+      }
+      ctx.putImageData(original, 0, 0);
+    }
+    return canvas;
+  }
+
+  function renderPreview() {
+    if (!state.sourceImage) return;
+    if (state.renderQueued) return;
+    state.renderQueued = true;
+    requestAnimationFrame(() => {
+      state.renderQueued = false;
+      if (!state.sourceImage) return;
+      const canvas = $('preview');
+      const bounds = $('stageWrap').getBoundingClientRect();
+      const maxDim = Math.max(800, Math.floor(Math.min(1700, Math.max(bounds.width, bounds.height) * 1.15)));
+      const rendered = state.showOriginal
+        ? renderToCanvas(state.sourceImage, SETTINGS_DEFAULT, maxDim)
+        : renderToCanvas(state.sourceImage, state.settings, maxDim);
+      canvas.width = rendered.width; canvas.height = rendered.height;
+      const ctx = canvas.getContext('2d');
+      ctx.clearRect(0, 0, canvas.width, canvas.height);
+      ctx.drawImage(rendered, 0, 0);
+      state.currentCanvas = canvas;
+      $('beforeBtn').textContent = state.showOriginal ? 'Show edited' : 'Show original';
+      $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'NEF PREVIEW' : 'JPEG');
+    });
+  }
+
+  function updateFromControl(key, value) {
+    const [min, max] = LIMITS[key];
+    const val = Math.max(min, Math.min(max, Number(value)));
+    state.settings[key] = val;
+    $(`${key}Value`).textContent = CONTROL_LABELS[key](val);
+    if (state.showOriginal) state.showOriginal = false;
+    renderPreview();
+    setStatus('Unsaved adjustments');
+  }
+
+  function resetSettings() {
+    state.settings = { ...SETTINGS_DEFAULT };
+    state.showOriginal = false;
+    syncControls();
+    renderPreview();
+    setStatus(state.file ? 'Adjustments reset' : 'Ready');
+  }
+
+  function downloadBlob(blob, filename) {
+    const url = URL.createObjectURL(blob);
+    const a = document.createElement('a');
+    a.href = url; a.download = filename; a.style.display = 'none';
+    document.body.appendChild(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 2500);
+  }
+
+  async function exportJpeg() {
+    if (!state.sourceImage) return;
+    setStatus('Rendering full-resolution JPEG…');
+    $('exportBtn').disabled = true;
+    $('exportBottomBtn').disabled = true;
+    try {
+      // Full dimensions of the source JPEG or the NEF's embedded preview.
+      const canvas = renderToCanvas(state.sourceImage, state.settings, 0);
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('JPEG encoding failed.')), 'image/jpeg', 0.94));
+      const encoded = new Uint8Array(await blob.arrayBuffer());
+      const withExif = state.exifSegment ? OpenFotoTouchCore.injectExif(encoded, state.exifSegment) : encoded;
+      const outBlob = new Blob([withExif], { type: 'image/jpeg' });
+      const stem = state.fileName.replace(/\.[^.]+$/, '') || 'edited-photo';
+      downloadBlob(outBlob, `${stem}_edited.jpg`);
+      setStatus('JPEG exported');
+      showToast('Edited JPEG exported');
+    } catch (error) {
+      setStatus('Export failed');
+      showToast(error && error.message ? error.message : 'JPEG export failed.', 'error');
+    } finally {
+      $('exportBtn').disabled = false;
+      $('exportBottomBtn').disabled = false;
+    }
+  }
+
+  function saveRecipe() {
+    if (!state.file) return;
+    const recipe = {
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.0',
+      sourceFile: state.fileName, sourceType: state.fileType,
+      savedAt: new Date().toISOString(), settings: { ...state.settings }
+    };
+    const stem = state.fileName.replace(/\.[^.]+$/, '') || 'photo';
+    downloadBlob(new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' }), `${stem}.rpd.json`);
+    setStatus('Recipe saved');
+    showToast('Adjustment recipe saved');
+  }
+
+  async function loadRecipeFile(file) {
+    if (!file) return;
+    try {
+      const recipe = JSON.parse(await file.text());
+      if (!recipe || !['open-foto-touch-recipe', 'photo-desk-editor-recipe', 'nikon-photo-desk-recipe'].includes(recipe.format) || recipe.version !== 1 || !recipe.settings) {
+        throw new Error('This is not a supported Open Foto Touch recipe.');
+      }
+      for (const key of Object.keys(SETTINGS_DEFAULT)) {
+        if (key === 'pictureControl') {
+          const allowed = ['Standard', 'Neutral', 'Vivid', 'Monochrome', 'Portrait', 'Landscape'];
+          if (allowed.includes(recipe.settings[key])) state.settings[key] = recipe.settings[key];
+          continue;
+        }
+        const value = Number(recipe.settings[key]);
+        if (Number.isFinite(value)) {
+          const [min, max] = LIMITS[key];
+          state.settings[key] = Math.min(max, Math.max(min, value));
+        }
+      }
+      state.showOriginal = false;
+      syncControls();
+      renderPreview();
+      setStatus('Recipe loaded');
+      showToast('Recipe applied');
+    } catch (error) {
+      showToast(error && error.message ? error.message : 'Could not load recipe.', 'error');
+    }
+  }
+
+  function openPicker() { $('fileInput').click(); }
+  $('openBtn').addEventListener('click', openPicker);
+  $('dropOpenBtn').addEventListener('click', e => { e.stopPropagation(); openPicker(); });
+  $('dropzone').addEventListener('click', e => { if (e.target.id !== 'dropOpenBtn') openPicker(); });
+  $('dropzone').addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); openPicker(); } });
+  $('fileInput').addEventListener('change', async e => {
+    const file = e.target.files && e.target.files[0];
+    if (file) { try { await loadFile(file); } catch (_) {} }
+    e.target.value = '';
+  });
+  $('saveRecipeBtn').addEventListener('click', saveRecipe);
+  $('exportBtn').addEventListener('click', exportJpeg);
+  $('exportBottomBtn').addEventListener('click', exportJpeg);
+  $('resetBtn').addEventListener('click', resetSettings);
+  $('resetAllBtn').addEventListener('click', resetSettings);
+  $('beforeBtn').addEventListener('click', () => { state.showOriginal = !state.showOriginal; renderPreview(); });
+  $('loadRecipeBtn').addEventListener('click', () => $('recipeInput').click());
+  $('recipeInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) await loadRecipeFile(f); e.target.value = ''; });
+  for (const key of Object.keys(LIMITS)) {
+    $(key).addEventListener('input', e => updateFromControl(key, e.target.value));
+  }
+  $('pictureControl').addEventListener('change', e => {
+    const allowed = ['Standard', 'Neutral', 'Vivid', 'Monochrome', 'Portrait', 'Landscape'];
+    state.settings.pictureControl = allowed.includes(e.target.value) ? e.target.value : 'Standard';
+    if (state.showOriginal) state.showOriginal = false;
+    renderPreview();
+    setStatus('Unsaved adjustments');
+  });
+  $('resetAllBtn').disabled = true;
+  $('exportBtn').disabled = true;
+  $('exportBottomBtn').disabled = true;
+  $('saveRecipeBtn').disabled = true;
+  $('resetBtn').disabled = true;
+  $('beforeBtn').disabled = true;
+
+  const drop = $('stageWrap');
+  ['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, e => { e.preventDefault(); drop.style.outline = '1px solid #b77f3d'; }));
+  ['dragleave', 'drop'].forEach(name => drop.addEventListener(name, e => { e.preventDefault(); drop.style.outline = ''; }));
+  drop.addEventListener('drop', async e => {
+    const files = e.dataTransfer && e.dataTransfer.files;
+    if (files && files.length) { try { await loadFile(files[0]); } catch (_) {} }
+  });
+  window.addEventListener('resize', renderPreview);
+
+  // Test harness hook; it accepts bytes locally and does not expose file-system access.
+  window.OpenFotoTouch = {
+    loadArrayBuffer: async (name, buffer) => {
+      const ext = (name.split('.').pop() || '').toLowerCase();
+      const isNEF = ['nef', 'nrw', 'dng'].includes(ext);
+      let parsed, previewBytes;
+      if (isNEF) {
+        parsed = OpenFotoTouchCore.parseTiff(buffer, 0);
+        if (!parsed.preview) throw new Error('No embedded JPEG preview found.');
+        previewBytes = parsed.preview.bytes;
+        const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
+        parsed.exifSegment = previewMeta.exifSegment || null;
+      } else {
+        previewBytes = new Uint8Array(buffer);
+        parsed = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
+      }
+      const image = await decodeJpeg(previewBytes);
+      state.fileName = name; state.fileType = ext.toUpperCase(); state.isNEF = isNEF;
+      state.sourceImage = image; state.previewBytes = previewBytes; state.sourceBytes = new Uint8Array(buffer);
+      state.parsed = parsed; state.exifSegment = parsed.exifSegment || null; state.settings = { ...SETTINGS_DEFAULT };
+      renderLoadedState({ name, size: buffer.byteLength }); syncControls(); renderPreview(); setEnabled(true);
+      return { width: image.width, height: image.height, camera: parsed.model || '', maker: parsed.nikonSettings || [] };
+    },
+    getState: () => ({ fileName: state.fileName, isNEF: state.isNEF, width: state.sourceImage && state.sourceImage.width, height: state.sourceImage && state.sourceImage.height, settings: { ...state.settings }, metadata: state.parsed && state.parsed.metadata, maker: state.parsed && state.parsed.nikonSettings }),
+    setSetting: (key, value) => updateFromControl(key, value)
+  };
+})();

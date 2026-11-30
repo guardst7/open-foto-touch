@@ -1,0 +1,19 @@
+# Changelog
+
+## 0.3.0 — 2026-11-30
+
+- Rebranded the application as **Open Foto Touch** with the description **Fast Photo Editor**.
+- Updated browser title, metadata, visible brand lockup, favicon mark, project/package name, version, Windows shortcuts and uninstall registration.
+- Renamed browser test globals to `OpenFotoTouchCore` and `OpenFotoTouch`.
+- Added the new `open-foto-touch-recipe` identifier while retaining support for both earlier recipe identifiers.
+- Updated the Windows installer to install/update Open Foto Touch and recognize both previous install folders (`Photo Desk Editor` and `Nikon Photo Desk`) for safe post-install cleanup.
+- Added the intended GitHub remote and setup guidance; no Git push or remote repository changes were performed.
+- Expanded the handoff documentation to record the free public distribution intent, minimalist product philosophy, and future responsive/PWA direction.
+
+## 0.2.0 — 2026-11-29
+
+- Branded predecessor as Photo Desk Editor, added recipe compatibility and a per-user Windows update/repair installer.
+
+## 0.1.0 — 2026-11-29
+
+- First functional embedded-preview editor prototype with JPEG export, recipe sidecars and synthetic NEF parser tests.

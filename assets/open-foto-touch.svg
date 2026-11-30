@@ -1,0 +1,12 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 128" role="img" aria-labelledby="title desc">
+  <title id="title">Open Foto Touch</title>
+  <desc id="desc">A simple aperture mark in warm amber on a dark slate background.</desc>
+  <rect width="128" height="128" rx="27" fill="#101418"/>
+  <rect x="1" y="1" width="126" height="126" rx="26" fill="none" stroke="#52606b" stroke-width="2"/>
+  <g fill="none" stroke="#e1ad62" stroke-width="7" stroke-linecap="round" stroke-linejoin="round">
+    <circle cx="64" cy="64" r="37"/>
+    <circle cx="64" cy="64" r="15"/>
+    <path d="M64 27v22M101 64H79M64 101V79M27 64h22"/>
+  </g>
+  <circle cx="64" cy="64" r="4" fill="#f0c98e"/>
+</svg>
