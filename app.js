@@ -17,7 +17,7 @@
     sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
-    focusView: false, previousView: null, adjustmentsLocked: false
+    focusView: false, previousView: null, adjustmentsLocked: true
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -554,6 +554,7 @@
     syncAdjustmentLock();
     setStatus(state.adjustmentsLocked ? 'Adjustments locked' : 'Adjustments unlocked');
   });
+  syncAdjustmentLock();
   $('beforeBtn').addEventListener('click', () => { state.showOriginal = !state.showOriginal; renderPreview(); });
   $('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.25));
   $('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.25));
