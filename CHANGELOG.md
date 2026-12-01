@@ -1,5 +1,9 @@
 # Changelog
 
+## 0.3.4 — 2026-12-01
+
+- Added a **Lock** checkbox in the Adjustments heading to disable sliders, the tone preset, reset actions and recipe loading while preserving the current settings.
+
 ## 0.3.3 — 2026-12-01
 
 - Replaced prominent manufacturer wording in the app with generic photo/camera labels, removed manufacturer names from visible camera detail strings, and retained useful fields such as MakerNote version.

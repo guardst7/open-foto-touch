@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.3**
+Updated: 2026-12-01 · Describes implemented version **0.3.4**
 
 ## Purpose and principles
 

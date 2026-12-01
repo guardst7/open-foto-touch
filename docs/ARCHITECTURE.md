@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.3**
+Updated: 2026-12-01 · Describes implemented version **0.3.4**
 
 ## System boundary
 
@@ -77,7 +77,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.3",
+  "appVersion": "0.3.4",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",

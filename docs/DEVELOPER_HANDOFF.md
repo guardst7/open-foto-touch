@@ -1,10 +1,10 @@
 # Developer handoff — Open Foto Touch
 
-Updated: 2026-12-01 · Current application version: **0.3.3**
+Updated: 2026-12-01 · Current application version: **0.3.4**
 
 ## Current state
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.3 adds brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.4 adds a Lock checkbox for adjustment controls, alongside brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**
 
 | Item | Current state |
 | --- | --- |
@@ -15,7 +15,7 @@ Updated: 2026-12-01 · Current application version: **0.3.3**
 | Previous successful deployment | https://github.com/guardst7/open-foto-touch/actions/runs/46747400556 |
 | Hosting | GitHub Pages, configured to GitHub Actions |
 | Build output | `_site/`, generated and Git-ignored |
-| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.3 |
+| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.4 |
 | License | No software license selected |
 
 Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, and [TEST_REPORT.md](../TEST_REPORT.md) for evidence and verification limits.
@@ -29,8 +29,9 @@ Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTUR
 - The intended distribution is free public access, not a paid product. Do not choose a software license without the user's decision.
 - Work in the provided local repository, test there, commit locally and push through normal Git. Avoid a second checkout or per-file GitHub uploads for routine work.
 
-## Implemented in 0.3.3
+## Implemented in 0.3.4
 
+- A **Lock** checkbox disables adjustment sliders, the tone preset, reset actions and recipe loading without changing existing values. Unlock to continue editing.
 - Prominent manufacturer wording removed from app labels and messages. Displayed metadata values have common manufacturer names removed; useful values such as MakerNote version remain. Original and exported metadata are unchanged.
 - The in-app RAW-preview explanation is removed and RAW wording is generic. Internal file parsing/rendering behavior is unchanged pending the planned RAW work.
 - Photo-details and adjustments sidebars collapse independently on desktop; the preview fills the available workspace.
@@ -117,7 +118,7 @@ Physical iOS/Android installation, installed standalone windows, large-image mem
 
 ## Windows package boundary
 
-The hosted PWA is the recommended 0.3.3 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.3 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
+The hosted PWA is the recommended 0.3.4 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.4 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
 
 The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser shortcuts and the per-user `OpenFotoTouch` uninstall key. It stages replacement files and attempts rollback on promotion failure. Legacy cleanup recognizes Photo Desk Editor and Nikon Photo Desk and preserves unexpected files in legacy folders. Preserve these boundaries. Installation, repair, migration and uninstall still require Windows 10/11 lifecycle testing.
 

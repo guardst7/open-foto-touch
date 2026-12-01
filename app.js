@@ -17,7 +17,7 @@
     sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
-    focusView: false, previousView: null
+    focusView: false, previousView: null, adjustmentsLocked: false
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -33,6 +33,13 @@
   }
   function setEnabled(enabled) {
     ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn', 'fullscreenBtn'].forEach(id => { $(id).disabled = !enabled; });
+    syncAdjustmentLock();
+  }
+  function syncAdjustmentLock() {
+    const locked = state.adjustmentsLocked;
+    document.querySelectorAll('#adjustmentsSidebar input.range, #adjustmentsSidebar #pictureControl').forEach(control => { control.disabled = locked; });
+    ['resetBtn', 'resetAllBtn', 'loadRecipeBtn'].forEach(id => { $(id).disabled = locked || (id !== 'loadRecipeBtn' && !state.sourceImage); });
+    $('adjustmentsSidebar').classList.toggle('adjustments-locked', locked);
   }
   function formatBytes(n) {
     if (!Number.isFinite(n)) return '—';
@@ -431,6 +438,7 @@
   }
 
   function updateFromControl(key, value) {
+    if (state.adjustmentsLocked) return;
     const [min, max] = LIMITS[key];
     const val = Math.max(min, Math.min(max, Number(value)));
     state.settings[key] = val;
@@ -441,6 +449,7 @@
   }
 
   function resetSettings() {
+    if (state.adjustmentsLocked) return;
     state.settings = { ...SETTINGS_DEFAULT };
     state.showOriginal = false;
     syncControls();
@@ -495,7 +504,7 @@
   }
 
   async function loadRecipeFile(file) {
-    if (!file) return;
+    if (!file || state.adjustmentsLocked) return;
     try {
       const recipe = JSON.parse(await file.text());
       if (!recipe || !['open-foto-touch-recipe', 'photo-desk-editor-recipe', 'nikon-photo-desk-recipe'].includes(recipe.format) || recipe.version !== 1 || !recipe.settings) {
@@ -540,6 +549,11 @@
   $('exportBottomBtn').addEventListener('click', exportJpeg);
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
+  $('adjustmentLock').addEventListener('change', event => {
+    state.adjustmentsLocked = event.target.checked;
+    syncAdjustmentLock();
+    setStatus(state.adjustmentsLocked ? 'Adjustments locked' : 'Adjustments unlocked');
+  });
   $('beforeBtn').addEventListener('click', () => { state.showOriginal = !state.showOriginal; renderPreview(); });
   $('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.25));
   $('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.25));

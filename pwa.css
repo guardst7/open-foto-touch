@@ -7,6 +7,11 @@
 .offline-status { white-space:nowrap; }
 .sidebar-toggle { white-space:nowrap; }
 .fullscreen-toggle { white-space:nowrap; }
+.adjustments-heading { display:flex; align-items:center; justify-content:space-between; gap:10px; margin:2px 0 13px; }
+.adjustments-heading .panel-title { margin:0; }
+.adjustment-lock { display:inline-flex; align-items:center; gap:7px; min-height:40px; padding:0 8px; color:#c5d0d7; font-size:12px; font-weight:600; cursor:pointer; user-select:none; }
+.adjustment-lock input { width:17px; height:17px; margin:0; accent-color:#e1ad62; }
+.adjustments-locked .control { opacity:.58; }
 .zoom-tools,.rotation-tools { display:flex; align-items:center; gap:5px; }
 .zoom-tools .btn,.rotation-tools .btn { min-height:32px; min-width:32px; justify-content:center; padding:5px 8px; }
 #zoomValue { min-width:46px; color:#e1ad62; text-align:center; font-size:10px; font-variant-numeric:tabular-nums; }
