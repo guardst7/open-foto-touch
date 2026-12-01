@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.2**
+Updated: 2026-12-01 · Describes implemented version **0.3.3**
 
 ## Purpose and principles
 
@@ -25,6 +25,7 @@ The original specialist use case is a Nikon D5100 workflow. Genuine RAW developm
 | Inspect detail | Fit, 100%, stepped zoom, wheel zoom and keyboard +/- controls magnify the preview. Desktop users can drag to pan; touch users can pinch to zoom and drag to pan. The viewport is rendered from the decoded source at device-pixel resolution. |
 | Rotate | Rotate left/right turns the image in 90° increments. Rotation appears in the preview and exported JPEG and is stored in new recipes. |
 | Compare | Show original toggles between default processing and current settings without discarding edits. |
+| Review full screen | Full screen hides the top bar, sidebars and footer, fits the edited photo to the screen, and leaves a small preview toolbar with an exit control. It restores the prior zoom/pan when leaving. |
 | Reset | Reset edits/Reset all restore default settings. |
 | Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions and includes the selected rotation. For RAW input, these are the embedded preview dimensions. Zoom and pan do not crop the export. |
 | Continue later | Save recipe downloads `<name>.rpd.json`. Reopen the source, then load the recipe to reapply settings. The recipe does not contain the photo. |
@@ -36,10 +37,10 @@ There is no autosave, photo library, account, upload queue or batch workflow. Re
 
 ## Information architecture and layout
 
-The desktop interface has a top action bar, a three-column workspace and a status footer:
+The desktop interface has a top action bar, a three-column workspace and a status footer. Top-bar toggles independently hide photo details and adjustments; the preview expands into the freed space. These toggles are not shown in the stacked mobile layout.
 
-- Left: current file, dimensions, camera information, Nikon MakerNote information and workflow help.
-- Center: photo preview, original comparison, reset and the RAW-preview limitation notice.
+- Left: current file, dimensions, camera information, useful additional camera data and workflow help. Displayed manufacturer names are removed; useful values such as MakerNote version remain.
+- Center: photo preview, zoom, rotation, original comparison, reset and full-screen review. In-app copy uses generic RAW wording and does not describe the current internal preview path.
 - Right: Light, Color and Detail adjustments, followed by reset/export actions.
 - Footer: local-file privacy statement, offline readiness and editing status.
 
@@ -80,7 +81,7 @@ Use native buttons, labeled range/select controls, keyboard activation for the p
 
 The narrow layout targets 44px action buttons, larger slider thumbs and 16px adjustment labels/select text. Some compact desktop labels and metadata remain small. A full keyboard, screen-reader, contrast and zoom audit has not been performed; do not assume complete accessibility compliance.
 
-Show understandable errors for unsupported inputs, absent RAW previews, decode failures, invalid recipes and export failures. Keep the RAW-preview notice and image dimensions visible in the workflow. Update messaging must tell users to save the recipe and export any wanted image before reload. The zoom percentage reports source-pixel scale relative to CSS pixels; 100% maps one decoded source pixel to one CSS pixel at its maximum size. On a high-DPI screen this uses multiple physical display pixels per source pixel.
+Show understandable errors for unsupported inputs, decode failures, invalid recipes and export failures. Update messaging must tell users to save the recipe and export any wanted image before reload. The zoom percentage reports source-pixel scale relative to CSS pixels; 100% maps one decoded source pixel to one CSS pixel at its maximum size. On a high-DPI screen this uses multiple physical display pixels per source pixel.
 
 ## Installation and persistence expectations
 

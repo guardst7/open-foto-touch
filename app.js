@@ -16,7 +16,8 @@
     file: null, fileName: '', fileType: '', isNEF: false, sourceImage: null, previewBytes: null,
     sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
-    rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null
+    rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
+    focusView: false, previousView: null
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -31,7 +32,7 @@
     showToast.timer = setTimeout(() => node.classList.remove('show'), 2500);
   }
   function setEnabled(enabled) {
-    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn'].forEach(id => { $(id).disabled = !enabled; });
+    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn', 'fullscreenBtn'].forEach(id => { $(id).disabled = !enabled; });
   }
   function formatBytes(n) {
     if (!Number.isFinite(n)) return '—';
@@ -41,6 +42,12 @@
   }
   function escapeHtml(s) {
     return String(s).replace(/[&<>"']/g, ch => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[ch]));
+  }
+
+  function removeManufacturerNames(value) {
+    return String(value == null ? '' : value)
+      .replace(/\b(?:Nikon(?:\s+Corporation)?|Canon(?:\s+(?:Inc\.?|Corporation))?|Sony(?:\s+Corporation)?|Fujifilm(?:\s+Holdings)?|Fuji Photo Film|Olympus(?:\s+Corporation)?|OM\s+(?:Digital|System)(?:\s+Solutions)?|Panasonic(?:\s+Corporation)?|Leica(?:\s+Camera)?|Pentax(?:\s+Ricoh)?|Ricoh(?:\s+Imaging)?|Hasselblad|Samsung(?:\s+Electronics)?|Kodak|GoPro|Apple(?:\s+Inc\.)?|DJI|Sigma(?:\s+Corporation)?|Tamron)\b/gi, '')
+      .replace(/\s{2,}/g, ' ').replace(/\s+([,.;])/g, '$1').trim();
   }
 
   async function decodeJpeg(bytes) {
@@ -75,7 +82,7 @@
       if (isNEF) {
         parsed = OpenFotoTouchCore.parseTiff(arrayBuffer, 0);
         if (!parsed.preview || !parsed.preview.bytes) {
-          throw new Error('No embedded JPEG preview was found in this RAW file. This build supports NEF files that contain a standard embedded JPEG preview.');
+          throw new Error('This RAW file could not be opened.');
         }
         previewBytes = parsed.preview.bytes;
         const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
@@ -89,7 +96,7 @@
         previewBytes = new Uint8Array(arrayBuffer);
         parsed = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
       } else {
-        throw new Error('Unsupported file type. Open a JPEG or Nikon NEF/NRW file.');
+        throw new Error('Unsupported file type. Open a JPEG or compatible RAW file.');
       }
       const image = await decodeJpeg(previewBytes);
       if (generation !== state.loadGeneration) { if (image.close) image.close(); return; }
@@ -111,8 +118,8 @@
       renderLoadedState(file);
       renderPreview();
       setEnabled(true);
-      setStatus(isNEF ? 'NEF preview opened' : 'JPEG opened');
-      showToast(isNEF ? 'NEF preview loaded' : 'Photo opened');
+      setStatus(isNEF ? 'RAW file opened' : 'JPEG opened');
+      showToast(isNEF ? 'RAW file opened' : 'Photo opened');
     } catch (error) {
       if (generation !== state.loadGeneration) return;
       setStatus('Could not open photo');
@@ -126,36 +133,43 @@
     $('dropzone').classList.add('hidden');
     $('canvasShell').classList.remove('hidden');
     $('fileName').textContent = state.fileName;
-    $('fileType').textContent = state.isNEF ? `${state.fileType} · PREVIEW` : `${state.fileType} · FULL IMAGE`;
+    $('fileType').textContent = state.isNEF ? `${state.fileType} · RAW` : `${state.fileType} · FULL IMAGE`;
     $('fileInfo').innerHTML = `<div class="k">Image size</div><div class="v">${state.sourceImage.width} × ${state.sourceImage.height}</div><div class="k">File size</div><div class="v">${formatBytes(file.size)}</div>`;
     $('sourceHint').textContent = state.isNEF
-      ? 'The embedded JPEG preview is being edited. Original NEF data stays untouched.'
+      ? 'RAW photo opened. The original file is never overwritten.'
       : 'Full-resolution JPEG editing. The original file is never overwritten.';
-    $('stageStatus').textContent = state.isNEF ? 'NEF PREVIEW' : 'JPEG';
+    $('stageStatus').textContent = state.isNEF ? 'RAW' : 'JPEG';
     $('stageStatus').classList.remove('hidden');
-    $('nefNotice').classList.toggle('show', state.isNEF);
     renderMetadata(state.parsed);
   }
 
   function renderMetadata(parsed) {
     const metadata = (parsed && parsed.metadata) || [];
     const camera = $('cameraInfo');
-    if (!metadata.length) {
+    const visibleMetadata = metadata.map(item => {
+      const label = removeManufacturerNames(item.label);
+      const value = removeManufacturerNames(item.value);
+      return { label: item.label === 'Camera' ? 'Camera model' : label, value };
+    }).filter(item => item.label && item.value);
+    if (!visibleMetadata.length) {
       camera.className = 'empty-camera';
-      camera.textContent = 'No standard EXIF camera information was found in this file.';
+      camera.textContent = 'No photo details were found in this file.';
     } else {
       camera.className = 'camera-list';
-      camera.innerHTML = metadata.map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.label)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
+      camera.innerHTML = visibleMetadata.map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.label)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
     }
     const maker = (parsed && parsed.nikonSettings) || [];
     const makerNode = $('makerInfo');
-    if (!maker.length) {
+    const visibleMaker = maker.slice(0, 28).map(item => ({
+      name: removeManufacturerNames(item.name), value: removeManufacturerNames(item.value)
+    })).filter(item => item.name && item.value);
+    if (!visibleMaker.length) {
       makerNode.className = 'empty-camera';
-      makerNode.textContent = 'No Nikon MakerNote fields were decoded. Some NEF files keep these values in camera-specific records that are not exposed in this preview.';
+      makerNode.textContent = 'No additional camera settings were found in this file.';
     } else {
       makerNode.className = 'camera-list';
-      makerNode.innerHTML = maker.slice(0, 28).map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.name)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
-      if (maker.length > 28) makerNode.innerHTML += `<div class="hint">${maker.length - 28} additional MakerNote fields not shown.</div>`;
+      makerNode.innerHTML = visibleMaker.map(item => `<div class="camera-row"><span class="camera-key">${escapeHtml(item.name)}</span><span class="camera-value">${escapeHtml(item.value)}</span></div>`).join('');
+      if (maker.length > 28) makerNode.innerHTML += `<div class="hint">${maker.length - 28} additional camera fields not shown.</div>`;
     }
   }
 
@@ -286,7 +300,7 @@
       updateZoomLabel(metrics);
       $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Use plus and minus to zoom and arrow keys to pan.`);
       $('beforeBtn').textContent = state.showOriginal ? 'Show edited' : 'Show original';
-      $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'NEF PREVIEW' : 'JPEG');
+      $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'RAW' : 'JPEG');
     });
   }
 
@@ -311,6 +325,72 @@
     state.panX = 0; state.panY = 0;
     renderPreview();
     setStatus(`Image rotated ${state.rotation}° · Unsaved adjustments`);
+  }
+
+  function setSidebarVisible(sidebar, visible) {
+    const workspace = $('workspace');
+    const leftVisible = sidebar === 'photo' ? visible : !workspace.classList.contains('hide-photo-sidebar');
+    const rightVisible = sidebar === 'adjustments' ? visible : !workspace.classList.contains('hide-adjustments-sidebar');
+    workspace.classList.toggle('hide-photo-sidebar', !leftVisible);
+    workspace.classList.toggle('hide-adjustments-sidebar', !rightVisible);
+    workspace.classList.toggle('hide-both-sidebars', !leftVisible && !rightVisible);
+    const button = $(sidebar === 'photo' ? 'photoSidebarToggle' : 'adjustmentsSidebarToggle');
+    button.setAttribute('aria-expanded', String(visible));
+    const name = sidebar === 'photo' ? 'details' : 'adjustments';
+    button.title = `${visible ? 'Hide' : 'Show'} ${sidebar === 'photo' ? 'photo details' : 'adjustments'}`;
+    button.textContent = `${visible ? 'Hide' : 'Show'} ${name}`;
+    renderPreview();
+  }
+
+  function leaveFocusView() {
+    if (!state.focusView) return;
+    state.focusView = false;
+    state.nativeFullscreen = false;
+    $('appRoot').classList.remove('focus-view');
+    $('fullscreenBtn').setAttribute('aria-pressed', 'false');
+    $('fullscreenBtn').title = 'View photo full screen';
+    $('fullscreenBtn').querySelector('span').textContent = 'Full screen';
+    const previous = state.previousView;
+    state.previousView = null;
+    if (previous) { state.zoom = previous.zoom; state.panX = previous.panX; state.panY = previous.panY; }
+    renderPreview();
+  }
+
+  async function toggleFocusView() {
+    const app = $('appRoot');
+    const currentFullscreen = document.fullscreenElement || document.webkitFullscreenElement;
+    if (state.focusView) {
+      const exit = document.exitFullscreen || document.webkitExitFullscreen;
+      if (currentFullscreen && exit) {
+        try { await exit.call(document); } catch (_) { /* leave the in-app focus view active until the user exits it */ }
+      }
+      leaveFocusView();
+      return;
+    }
+
+    state.previousView = { zoom: state.zoom, panX: state.panX, panY: state.panY };
+    state.focusView = true;
+    state.nativeFullscreen = false;
+    state.zoom = 1; state.panX = 0; state.panY = 0;
+    app.classList.add('focus-view');
+    $('fullscreenBtn').setAttribute('aria-pressed', 'true');
+    $('fullscreenBtn').title = 'Exit full screen';
+    $('fullscreenBtn').querySelector('span').textContent = 'Exit full screen';
+    renderPreview();
+
+    const request = app.requestFullscreen || app.webkitRequestFullscreen;
+    if (request) {
+      try {
+        if (app.requestFullscreen) await app.requestFullscreen({ navigationUI: 'hide' });
+        else await request.call(app);
+        state.nativeFullscreen = true;
+      } catch (_) { /* CSS focus view remains available where native full screen is unavailable */ }
+    }
+  }
+
+  function handleFullscreenChange() {
+    const active = document.fullscreenElement || document.webkitFullscreenElement;
+    if (state.focusView && state.nativeFullscreen && active !== $('appRoot')) leaveFocusView();
   }
 
   function pointerMidpoint(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
@@ -404,7 +484,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.2', rotation: state.rotation,
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.3', rotation: state.rotation,
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -470,6 +550,20 @@
   });
   $('rotateLeftBtn').addEventListener('click', () => rotateBy(-90));
   $('rotateRightBtn').addEventListener('click', () => rotateBy(90));
+  $('photoSidebarToggle').addEventListener('click', event => {
+    const visible = event.currentTarget.getAttribute('aria-expanded') === 'true';
+    setSidebarVisible('photo', !visible);
+  });
+  $('adjustmentsSidebarToggle').addEventListener('click', event => {
+    const visible = event.currentTarget.getAttribute('aria-expanded') === 'true';
+    setSidebarVisible('adjustments', !visible);
+  });
+  $('fullscreenBtn').addEventListener('click', toggleFocusView);
+  document.addEventListener('fullscreenchange', handleFullscreenChange);
+  document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
+  window.addEventListener('keydown', event => {
+    if (event.key === 'Escape' && state.focusView && !state.nativeFullscreen) leaveFocusView();
+  });
   const previewShell = $('canvasShell');
   previewShell.addEventListener('pointerdown', event => {
     if (!state.sourceImage) return;
@@ -526,6 +620,7 @@
   $('saveRecipeBtn').disabled = true;
   $('resetBtn').disabled = true;
   $('beforeBtn').disabled = true;
+  $('fullscreenBtn').disabled = true;
 
   const drop = $('stageWrap');
   ['dragenter', 'dragover'].forEach(name => drop.addEventListener(name, e => { e.preventDefault(); drop.style.outline = '1px solid #b77f3d'; }));
@@ -544,7 +639,7 @@
       let parsed, previewBytes;
       if (isNEF) {
         parsed = OpenFotoTouchCore.parseTiff(buffer, 0);
-        if (!parsed.preview) throw new Error('No embedded JPEG preview found.');
+        if (!parsed.preview) throw new Error('This RAW file could not be opened.');
         previewBytes = parsed.preview.bytes;
         const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
         parsed.exifSegment = previewMeta.exifSegment || null;

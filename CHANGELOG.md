@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.3 — 2026-12-01
+
+- Replaced prominent manufacturer wording in the app with generic photo/camera labels, removed manufacturer names from visible camera detail strings, and retained useful fields such as MakerNote version.
+- Removed the in-app explanation of the current RAW preview path while preserving RAW file processing behavior.
+- Added independent collapsible photo-details and adjustment sidebars on desktop.
+- Added a full-screen photo review mode with a visible exit control, Fit view on entry, and restoration of the previous zoom/pan on exit.
+
 ## 0.3.2 — 2026-12-01
 
 - Added fit, 100%, stepped and pointer-centered zoom controls, plus pinch-to-zoom and pan gestures on touch screens.

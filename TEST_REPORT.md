@@ -1,3 +1,16 @@
+# Web app verification — Open Foto Touch 0.3.3
+
+Date: 2026-12-01
+
+- `npm test`: 21 passed, including UI/package checks for brand-neutral labels, independent desktop sidebars and full-screen review controls.
+- `npm run check`: all five JavaScript source/build files passed syntax checks.
+- `npm run build`: generated a static app with ten verified offline assets.
+- The app UI removes prominent manufacturer names and embedded-RAW-preview explanations. Metadata display strips common manufacturer names but retains useful camera data, including MakerNote version. Source and exported metadata are unchanged.
+- Local desktop browser QA confirmed both sidebars collapse independently and restore. Full-screen review entered/exited with the photo visible; the CSS viewport fallback was used in this browser, and the native Fullscreen API path still needs verification in a standalone Chrome/Edge window. A synthetic RAW fixture displayed generic file wording and a manufacturer-free model while retaining other camera data. Physical phone/laptop acceptance remains with the user.
+- Full RAW development and older camera-format support remain future work; underlying RAW file processing was not changed in this release.
+
+---
+
 # Web app verification — Open Foto Touch 0.3.1
 
 Date: 2026-11-30

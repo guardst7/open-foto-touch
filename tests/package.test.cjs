@@ -10,10 +10,11 @@ test('current application branding is Open Foto Touch — Fast Photo Editor', ()
   const html = read('index.html');
   assert.match(html, /<title>Open Foto Touch — Fast Photo Editor<\/title>/);
   assert.match(html, /OPEN FOTO TOUCH/);
-  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.2/);
+  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.3/);
   assert.match(html, /name="application-name" content="Open Foto Touch"/);
   assert.match(html, /assets\/open-foto-touch\.svg/);
-  assert.match(html, /Nikon MakerNote/); // vendor terminology is retained only for technical metadata
+  assert.match(html, /Additional camera data/);
+  assert.doesNotMatch(html, /Nikon|Canon|Sony|embedded preview/i);
   assert.doesNotMatch(html, /PHOTO DESK EDITOR/i);
 });
 
@@ -33,7 +34,7 @@ test('new adjustment recipe ID is saved while both previous IDs remain readable'
   assert.match(app, /'photo-desk-editor-recipe'/);
   assert.match(app, /'nikon-photo-desk-recipe'/);
   assert.match(app, /This is not a supported Open Foto Touch recipe/);
-  assert.match(app, /appVersion: '0\.3\.2'/);
+  assert.match(app, /appVersion: '0\.3\.3'/);
   assert.match(app, /rotation: state\.rotation/);
   assert.match(app, /\[0, 90, 180, 270\]/);
 });
@@ -50,10 +51,26 @@ test('preview provides zoom, touch pan/pinch and exported rotation controls', ()
   assert.match(app, /return rotateCanvas\(canvas, state\.rotation\)/);
 });
 
+test('desktop sidebars collapse independently and photo supports fullscreen review', () => {
+  const html = read('index.html');
+  const css = read('pwa.css');
+  const app = read('app.js');
+  for (const id of ['photoSidebarToggle', 'adjustmentsSidebarToggle', 'fullscreenBtn']) {
+    assert.match(html, new RegExp(`id="${id}"`));
+  }
+  assert.match(css, /hide-photo-sidebar/);
+  assert.match(css, /hide-adjustments-sidebar/);
+  assert.match(css, /focus-view/);
+  assert.match(app, /requestFullscreen/);
+  assert.match(app, /fullscreenchange/);
+  assert.match(app, /aria-pressed/);
+  assert.match(app, /removeManufacturerNames/);
+});
+
 test('Windows installer installs current brand and migrates both previous product folders', () => {
   const installer = read('install.ps1');
   assert.match(installer, /\$productName = 'Open Foto Touch'/);
-  assert.match(installer, /\$productVersion = '0\.3\.2'/);
+  assert.match(installer, /\$productVersion = '0\.3\.3'/);
   assert.match(installer, /Join-Path \$programsRoot \$productName/);
   assert.match(installer, /already installed\. Updating\/repairing/);
   assert.match(installer, /\.staging/);
@@ -79,7 +96,7 @@ test('uninstaller targets only the current application install and shortcuts', (
 test('project metadata and repository target match the chosen project folder', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.name, 'open-foto-touch');
-  assert.equal(pkg.version, '0.3.2');
+  assert.equal(pkg.version, '0.3.3');
   assert.match(read('PROJECT_SETUP.md'), /https:\/\/github\.com\/guardst7\/open-foto-touch\.git/);
   assert.match(read('PROJECT_SETUP.md'), /folder named exactly `open-foto-touch`/);
 });

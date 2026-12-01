@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Open Foto Touch",
   "short_name": "Foto Touch",
-  "description": "Fast photo editing on your device. JPEG editing and embedded RAW previews, with no uploads.",
+  "description": "Fast photo editing on your device. Open, adjust and export photos privately.",
   "lang": "en",
   "start_url": "./",
   "scope": "./",

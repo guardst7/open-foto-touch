@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.2**
+Updated: 2026-12-01 · Describes implemented version **0.3.3**
 
 ## System boundary
 
@@ -30,7 +30,7 @@ flowchart LR
 | `index.html` | DOM, metadata, original desktop styles, controls, file inputs and install-help dialog. Loads core, controller, then installation controller. |
 | `pwa.css` | Responsive overrides and install/update presentation. |
 | `core.js` | Browser/CommonJS `OpenFotoTouchCore`: TIFF/EXIF and selected Nikon MakerNote parsing, preview extraction, JPEG EXIF helpers and pixel transforms. |
-| `app.js` | DOM events, editing state, file reading, decoder selection, viewport preview/export, sharpening, rotation, recipes and downloads. |
+| `app.js` | DOM events, editing state, file reading, decoder selection, viewport preview/export, metadata display cleanup, sharpening, rotation, fullscreen and recipes. |
 | `pwa.js` | Install events/guidance, worker registration, offline status and consent-based reload. |
 | Manifest and icons | App identity, relative scope/start URL, standalone display, theme and installation images. |
 | `sw-template.js` | Worker source: verifies/caches a complete release, serves known assets and controls activation. |
@@ -49,7 +49,9 @@ flowchart LR
 3. Decode through `createImageBitmap()` with orientation handling, falling back to an `Image`/object URL path when that API is unavailable.
 4. Close the old bitmap when supported, install new state, reset settings, populate the UI and enable editing/export.
 
-The `isNEF` flag represents all supported RAW-container extensions; current shared-path UI wording says NEF preview. No RAW sensor decoding occurs. Compatibility depends on recognized file layouts and needs genuine camera samples.
+The `isNEF` flag represents all supported RAW-container extensions; the UI labels them generically as RAW. No RAW sensor decoding occurs. Compatibility depends on recognized file layouts and needs genuine camera samples.
+
+The UI uses generic RAW wording. It does not describe the current internal embedded-JPEG path. Photo details pass through `removeManufacturerNames()` before rendering: common manufacturer names are removed from labels and values, while useful model identifiers and technical camera fields are retained. MakerNote field names are normalized the same way, so entries such as ISO remain readable and MakerNote version is preserved. The parser and export metadata are not modified.
 
 ## Rendering and export
 
@@ -58,6 +60,10 @@ The `isNEF` flag represents all supported RAW-container extensions; current shar
 The preview canvas matches the visible stage and is bounded to three device pixels per CSS pixel. The drawing context applies fit scale, zoom, pan and quarter-turn rotation to the decoded source directly; the browser rasterizes only the visible viewport. This preserves source detail in the zoomed region without creating a full-resolution intermediate preview on memory-limited phones. The adjustments and unsharp-mask-style sharpening then operate on this viewport-sized pixel buffer. Sharpen blur radius scales with the source-to-device-pixel mapping. The 100% command maps one source pixel to one CSS pixel; above that, browser interpolation enlarges pixels.
 
 Pointer events implement two-finger pinch zoom and one-finger pan on touch, and drag-pan with a mouse. Desktop zoom also supports wheel and keyboard controls. Pan is clamped at image edges. Rotation is maintained in 90° steps.
+
+Desktop sidebar toggles add one of three classes to the workspace for photo-details hidden, adjustments hidden or both hidden. The CSS grid drops the corresponding column, allowing the preview to expand. The controls are hidden at the mobile breakpoint where panels remain stacked.
+
+Full-screen review first resets only the view to Fit and remembers the prior zoom/pan. The app requests the browser Fullscreen API for the app shell; if unavailable or rejected, a fixed-position CSS focus view fills the available viewport. Both modes hide sidebars, global navigation and footer, while keeping a compact overlay toolbar and exit button. The `fullscreenchange` handler restores the prior view after Escape or browser exit. The photo's edits and rotation are unchanged.
 
 Export uses `renderToCanvas()` without a size cap to process the entire decoded source, then applies the selected rotation before JPEG encoding. Zoom and pan do not affect export framing. The JPEG is encoded at quality 0.94, retained EXIF APP1 is reinserted with orientation normalized, and `<stem>_edited.jpg` is downloaded. For RAW inputs, full dimensions mean the embedded preview, not sensor resolution. Original files are not overwritten.
 
@@ -71,7 +77,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.2",
+  "appVersion": "0.3.3",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",
@@ -123,7 +129,7 @@ Develop and commit in `C:\Repos\open-foto-touch`, push through normal Git, then 
 
 ## Tests and technical risks
 
-The 0.3.1 baseline had 19 passing Node tests. The 0.3.2 release adds preview zoom/rotation and updates the package version; run the current suite before release. Syntax checks cover the core, controller, install controller, worker template and builder. Simulated worker/cache tests do not replace browser installation or multi-window update validation.
+The 0.3.1 baseline had 19 passing Node tests. Later releases add preview zoom/rotation, display-copy cleanup, collapsible sidebars and full-screen review; run the current suite before release. Syntax checks cover the core, controller, install controller, worker template and builder. Simulated worker/cache tests do not replace browser installation or multi-window update validation.
 
 The 0.3.1 baseline demonstrated offline reload/local JPEG editing/export with the preview server stopped and no horizontal overflow at 390px. New zoom, touch gestures and rotated JPEG export need browser verification and phone testing. Physical mobile installation, standalone windows, constrained-device performance, full accessibility and the Windows installer lifecycle remain to be verified.
 
