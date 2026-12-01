@@ -1,10 +1,10 @@
 # Developer handoff — Open Foto Touch
 
-Updated: 2026-11-30 · Current application version: **0.3.1**
+Updated: 2026-12-01 · Current application version: **0.3.2**
 
 ## Current state
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.1 is published as an installable web app with offline app loading and responsive phone layouts. It edits JPEGs and embedded JPEG previews from supported TIFF-based RAW containers. **It is not a full RAW developer.**
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.2 adds source-resolution zoom inspection, touch pinch/pan and 90° rotation to the installable web app. It edits JPEGs and embedded JPEG previews from supported TIFF-based RAW containers. **It is not a full RAW developer.**
 
 | Item | Current state |
 | --- | --- |
@@ -15,7 +15,7 @@ Updated: 2026-11-30 · Current application version: **0.3.1**
 | Successful deployment | https://github.com/guardst7/open-foto-touch/actions/runs/46372844709 |
 | Hosting | GitHub Pages, configured to GitHub Actions |
 | Build output | `_site/`, generated and Git-ignored |
-| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.1 |
+| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.2 |
 | License | No software license selected |
 
 Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, and [TEST_REPORT.md](../TEST_REPORT.md) for evidence and verification limits.
@@ -28,6 +28,13 @@ Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTUR
 - Process photos on the device. The app has no backend, accounts, telemetry, cloud photo uploads or subscriptions; changes to that model require an explicit product decision.
 - The intended distribution is free public access, not a paid product. Do not choose a software license without the user's decision.
 - Work in the provided local repository, test there, commit locally and push through normal Git. Avoid a second checkout or per-file GitHub uploads for routine work.
+
+## Implemented in 0.3.2
+
+- Fit, 100%, stepped, wheel and keyboard zoom controls; touch pinch and drag-pan.
+- Viewport-bounded rendering directly from the decoded source for pixel-level inspection without a full-resolution intermediate preview canvas.
+- Left/right 90° rotation in the preview and full-resolution JPEG export; new recipes preserve rotation.
+- Zoom and pan change only the view. Export remains full decoded image dimensions and ignores preview framing.
 
 ## Implemented in 0.3.1
 
@@ -103,7 +110,7 @@ Physical iOS/Android installation, installed standalone windows, large-image mem
 
 ## Windows package boundary
 
-The hosted PWA is the recommended 0.3.1 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.1 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
+The hosted PWA is the recommended 0.3.2 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.2 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
 
 The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser shortcuts and the per-user `OpenFotoTouch` uninstall key. It stages replacement files and attempts rollback on promotion failure. Legacy cleanup recognizes Photo Desk Editor and Nikon Photo Desk and preserves unexpected files in legacy folders. Preserve these boundaries. Installation, repair, migration and uninstall still require Windows 10/11 lifecycle testing.
 

@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-11-30 · Describes implemented version **0.3.1**
+Updated: 2026-12-01 · Describes implemented version **0.3.2**
 
 ## System boundary
 
@@ -30,7 +30,7 @@ flowchart LR
 | `index.html` | DOM, metadata, original desktop styles, controls, file inputs and install-help dialog. Loads core, controller, then installation controller. |
 | `pwa.css` | Responsive overrides and install/update presentation. |
 | `core.js` | Browser/CommonJS `OpenFotoTouchCore`: TIFF/EXIF and selected Nikon MakerNote parsing, preview extraction, JPEG EXIF helpers and pixel transforms. |
-| `app.js` | DOM events, editing state, file reading, decoder selection, canvas preview/export, sharpening, recipes and downloads. |
+| `app.js` | DOM events, editing state, file reading, decoder selection, viewport preview/export, sharpening, rotation, recipes and downloads. |
 | `pwa.js` | Install events/guidance, worker registration, offline status and consent-based reload. |
 | Manifest and icons | App identity, relative scope/start URL, standalone display, theme and installation images. |
 | `sw-template.js` | Worker source: verifies/caches a complete release, serves known assets and controls activation. |
@@ -55,9 +55,11 @@ The `isNEF` flag represents all supported RAW-container extensions; current shar
 
 `requestAnimationFrame()` coalesces preview rendering. Each render starts from the decoded source with current settings or defaults for original comparison; adjustments are not repeatedly baked into source pixels.
 
-`renderToCanvas()` downsamples when given a maximum dimension. Preview sizing uses stage bounds with a maximum-dimension budget between 800 and 1700 pixels, without enlarging smaller sources. `core.js` transforms 8-bit display-RGB `ImageData`; `app.js` then applies optional canvas-based unsharp-mask-style sharpening.
+The preview canvas matches the visible stage and is bounded to three device pixels per CSS pixel. The drawing context applies fit scale, zoom, pan and quarter-turn rotation to the decoded source directly; the browser rasterizes only the visible viewport. This preserves source detail in the zoomed region without creating a full-resolution intermediate preview on memory-limited phones. The adjustments and unsharp-mask-style sharpening then operate on this viewport-sized pixel buffer. Sharpen blur radius scales with the source-to-device-pixel mapping. The 100% command maps one source pixel to one CSS pixel; above that, browser interpolation enlarges pixels.
 
-Export renders without a size cap, encodes JPEG at quality 0.94, optionally reinserts retained EXIF APP1 with normalized orientation, and downloads `<stem>_edited.jpg`. For RAW inputs, full dimensions mean the embedded preview, not sensor resolution. Original files are not overwritten.
+Pointer events implement two-finger pinch zoom and one-finger pan on touch, and drag-pan with a mouse. Desktop zoom also supports wheel and keyboard controls. Pan is clamped at image edges. Rotation is maintained in 90° steps.
+
+Export uses `renderToCanvas()` without a size cap to process the entire decoded source, then applies the selected rotation before JPEG encoding. Zoom and pan do not affect export framing. The JPEG is encoded at quality 0.94, retained EXIF APP1 is reinserted with orientation normalized, and `<stem>_edited.jpg` is downloaded. For RAW inputs, full dimensions mean the embedded preview, not sensor resolution. Original files are not overwritten.
 
 There is no high-bit-depth/scene-linear RAW processing, ICC-aware color management, lens correction or noise-reduction pipeline. Full-dimension export and sharpening allocate several canvas/pixel buffers on the main thread; large inputs can cause stalls or memory pressure.
 
@@ -69,7 +71,8 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.1",
+  "appVersion": "0.3.2",
+  "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",
   "savedAt": "<ISO timestamp>",
@@ -77,7 +80,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 }
 ```
 
-Saving writes the full settings object. Loading accepts the current format and both legacy version-1 identifiers: `photo-desk-editor-recipe` and `nikon-photo-desk-recipe`. Numeric settings are converted, checked for finite values and clamped; presets use an allowlist. Unspecified settings retain current values.
+Saving writes the full settings object and a `rotation` value of 0, 90, 180 or 270. Loading accepts the current format and both legacy version-1 identifiers: `photo-desk-editor-recipe` and `nikon-photo-desk-recipe`. Numeric settings are converted, checked for finite values and clamped; presets use an allowlist. Older recipes without `rotation` remain supported and use 0°.
 
 Recipes contain neither photo bytes nor a cryptographic source identity. Loading applies settings without reopening or verifying the named file. A subsequent photo load resets settings, so the intended continuation flow is **open source, then load recipe**. These are not Nikon-native sidecars.
 
@@ -120,8 +123,8 @@ Develop and commit in `C:\Repos\open-foto-touch`, push through normal Git, then 
 
 ## Tests and technical risks
 
-The 0.3.1 baseline has 19 passing Node tests: seven core, seven package/compatibility and five PWA/build checks. Syntax checks cover the core, controller, install controller, worker template and builder. Simulated worker/cache tests do not replace browser installation or multi-window update validation.
+The 0.3.1 baseline had 19 passing Node tests. The 0.3.2 release adds preview zoom/rotation and updates the package version; run the current suite before release. Syntax checks cover the core, controller, install controller, worker template and builder. Simulated worker/cache tests do not replace browser installation or multi-window update validation.
 
-Browser checks demonstrated offline reload/local JPEG editing/export with the preview server stopped, no horizontal overflow at 390px and live 0.3.1/Ready offline after deployment. Physical mobile installation, standalone windows, constrained-device memory, full accessibility and the Windows installer lifecycle remain to be verified.
+The 0.3.1 baseline demonstrated offline reload/local JPEG editing/export with the preview server stopped and no horizontal overflow at 390px. New zoom, touch gestures and rotated JPEG export need browser verification and phone testing. Physical mobile installation, standalone windows, constrained-device performance, full accessibility and the Windows installer lifecycle remain to be verified.
 
 Relevant extension risks include genuine RAW sample coverage, recipe source identity/round trips, failed-load/session cleanup, main-thread processing cost, metadata correctness, storage eviction and multi-window updates. See [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for priorities and [DESIGN.md](DESIGN.md) for product constraints.

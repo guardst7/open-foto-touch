@@ -15,7 +15,8 @@
   const state = {
     file: null, fileName: '', fileType: '', isNEF: false, sourceImage: null, previewBytes: null,
     sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
-    showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0
+    showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
+    rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -30,7 +31,7 @@
     showToast.timer = setTimeout(() => node.classList.remove('show'), 2500);
   }
   function setEnabled(enabled) {
-    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn'].forEach(id => { $(id).disabled = !enabled; });
+    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn'].forEach(id => { $(id).disabled = !enabled; });
   }
   function formatBytes(n) {
     if (!Number.isFinite(n)) return '—';
@@ -105,6 +106,7 @@
       state.exifSegment = parsed.exifSegment || null;
       state.settings = { ...SETTINGS_DEFAULT };
       state.showOriginal = false;
+      state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
       syncControls();
       renderLoadedState(file);
       renderPreview();
@@ -182,30 +184,89 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, 0, 0, width, height);
-    const imageData = ctx.getImageData(0, 0, width, height);
+    applyCanvasAdjustments(canvas, settings, 1.1);
+    return rotateCanvas(canvas, state.rotation);
+  }
+
+  function applyCanvasAdjustments(canvas, settings, blurRadius) {
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    const imageData = ctx.getImageData(0, 0, canvas.width, canvas.height);
     applyAdjustments(imageData, settings);
     ctx.putImageData(imageData, 0, 0);
-
     const sharpness = Math.max(0, Math.min(100, Number(settings.sharpness) || 0));
-    if (sharpness > 0) {
-      const amount = sharpness / 100 * 1.75;
-      const original = ctx.getImageData(0, 0, width, height);
-      const blurCanvas = document.createElement('canvas');
-      blurCanvas.width = width; blurCanvas.height = height;
-      const blurCtx = blurCanvas.getContext('2d', { willReadFrequently: true });
-      blurCtx.filter = 'blur(1.1px)';
-      blurCtx.drawImage(canvas, 0, 0);
-      blurCtx.filter = 'none';
-      const blurred = blurCtx.getImageData(0, 0, width, height);
-      const out = original.data, soft = blurred.data;
-      for (let i = 0; i < out.length; i += 4) {
-        out[i] = Math.max(0, Math.min(255, out[i] + (out[i] - soft[i]) * amount));
-        out[i + 1] = Math.max(0, Math.min(255, out[i + 1] + (out[i + 1] - soft[i + 1]) * amount));
-        out[i + 2] = Math.max(0, Math.min(255, out[i + 2] + (out[i + 2] - soft[i + 2]) * amount));
-      }
-      ctx.putImageData(original, 0, 0);
+    if (!sharpness || blurRadius <= 0) return;
+    const amount = sharpness / 100 * 1.75;
+    const original = ctx.getImageData(0, 0, canvas.width, canvas.height);
+    const blurCanvas = document.createElement('canvas');
+    blurCanvas.width = canvas.width; blurCanvas.height = canvas.height;
+    const blurCtx = blurCanvas.getContext('2d', { willReadFrequently: true });
+    blurCtx.filter = `blur(${Math.max(0.15, blurRadius)}px)`;
+    blurCtx.drawImage(canvas, 0, 0);
+    blurCtx.filter = 'none';
+    const blurred = blurCtx.getImageData(0, 0, canvas.width, canvas.height);
+    const out = original.data, soft = blurred.data;
+    for (let i = 0; i < out.length; i += 4) {
+      out[i] = Math.max(0, Math.min(255, out[i] + (out[i] - soft[i]) * amount));
+      out[i + 1] = Math.max(0, Math.min(255, out[i + 1] + (out[i + 1] - soft[i + 1]) * amount));
+      out[i + 2] = Math.max(0, Math.min(255, out[i + 2] + (out[i + 2] - soft[i + 2]) * amount));
     }
+    ctx.putImageData(original, 0, 0);
+  }
+
+  function rotateCanvas(source, rotation) {
+    const angle = ((rotation % 360) + 360) % 360;
+    if (!angle) return source;
+    const canvas = document.createElement('canvas');
+    canvas.width = angle % 180 ? source.height : source.width;
+    canvas.height = angle % 180 ? source.width : source.height;
+    const ctx = canvas.getContext('2d');
+    ctx.translate(canvas.width / 2, canvas.height / 2);
+    ctx.rotate(angle * Math.PI / 180);
+    ctx.drawImage(source, -source.width / 2, -source.height / 2);
     return canvas;
+  }
+
+  function fitMetrics() {
+    if (!state.sourceImage) return null;
+    const shell = $('canvasShell');
+    const rect = shell.getBoundingClientRect();
+    const width = Math.max(1, rect.width), height = Math.max(1, rect.height);
+    const srcW = state.sourceImage.width || state.sourceImage.naturalWidth;
+    const srcH = state.sourceImage.height || state.sourceImage.naturalHeight;
+    const rotated = state.rotation % 180 !== 0;
+    const imageW = rotated ? srcH : srcW, imageH = rotated ? srcW : srcH;
+    const fitScale = Math.min(width / imageW, height / imageH);
+    return { width, height, srcW, srcH, fitScale, imageW, imageH };
+  }
+
+  function updateZoomLabel(metrics) {
+    if (!metrics) { $('zoomValue').textContent = 'Fit'; return; }
+    const percent = Math.round(state.zoom * metrics.fitScale * 100);
+    $('zoomValue').textContent = state.zoom <= 1.001 ? 'Fit' : `${percent}%`;
+  }
+
+  function clampPan(metrics) {
+    const shownW = metrics.imageW * metrics.fitScale * state.zoom;
+    const shownH = metrics.imageH * metrics.fitScale * state.zoom;
+    state.panX = Math.max(-Math.max(0, (shownW - metrics.width) / 2), Math.min(Math.max(0, (shownW - metrics.width) / 2), state.panX));
+    state.panY = Math.max(-Math.max(0, (shownH - metrics.height) / 2), Math.min(Math.max(0, (shownH - metrics.height) / 2), state.panY));
+  }
+
+  function renderViewport(canvas, settings, metrics) {
+    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const width = Math.max(1, Math.round(metrics.width * dpr));
+    const height = Math.max(1, Math.round(metrics.height * dpr));
+    if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
+    const ctx = canvas.getContext('2d', { willReadFrequently: true });
+    ctx.clearRect(0, 0, width, height);
+    const scale = metrics.fitScale * state.zoom * dpr;
+    ctx.save();
+    ctx.translate((metrics.width / 2 + state.panX) * dpr, (metrics.height / 2 + state.panY) * dpr);
+    ctx.rotate(state.rotation * Math.PI / 180);
+    ctx.scale(scale, scale);
+    ctx.drawImage(state.sourceImage, -metrics.srcW / 2, -metrics.srcH / 2);
+    ctx.restore();
+    applyCanvasAdjustments(canvas, settings, 1.1 * scale);
   }
 
   function renderPreview() {
@@ -216,19 +277,77 @@
       state.renderQueued = false;
       if (!state.sourceImage) return;
       const canvas = $('preview');
-      const bounds = $('stageWrap').getBoundingClientRect();
-      const maxDim = Math.max(800, Math.floor(Math.min(1700, Math.max(bounds.width, bounds.height) * 1.15)));
-      const rendered = state.showOriginal
-        ? renderToCanvas(state.sourceImage, SETTINGS_DEFAULT, maxDim)
-        : renderToCanvas(state.sourceImage, state.settings, maxDim);
-      canvas.width = rendered.width; canvas.height = rendered.height;
-      const ctx = canvas.getContext('2d');
-      ctx.clearRect(0, 0, canvas.width, canvas.height);
-      ctx.drawImage(rendered, 0, 0);
+      const metrics = fitMetrics();
+      if (!metrics) return;
+      clampPan(metrics);
+      canvas.style.width = '100%'; canvas.style.height = '100%';
+      renderViewport(canvas, state.showOriginal ? SETTINGS_DEFAULT : state.settings, metrics);
       state.currentCanvas = canvas;
+      updateZoomLabel(metrics);
+      $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Use plus and minus to zoom and arrow keys to pan.`);
       $('beforeBtn').textContent = state.showOriginal ? 'Show edited' : 'Show original';
       $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'NEF PREVIEW' : 'JPEG');
     });
+  }
+
+  function setZoom(zoom, anchorX, anchorY) {
+    const metrics = fitMetrics();
+    if (!metrics) return;
+    const oldZoom = state.zoom;
+    const maxZoom = Math.min(64, Math.max(8, 3 / metrics.fitScale));
+    const nextZoom = Math.max(1, Math.min(maxZoom, zoom));
+    const x = Number.isFinite(anchorX) ? anchorX - metrics.width / 2 : 0;
+    const y = Number.isFinite(anchorY) ? anchorY - metrics.height / 2 : 0;
+    state.panX = x - (x - state.panX) * (nextZoom / oldZoom);
+    state.panY = y - (y - state.panY) * (nextZoom / oldZoom);
+    state.zoom = nextZoom;
+    clampPan(metrics);
+    renderPreview();
+  }
+
+  function rotateBy(degrees) {
+    if (!state.sourceImage) return;
+    state.rotation = (state.rotation + degrees + 360) % 360;
+    state.panX = 0; state.panY = 0;
+    renderPreview();
+    setStatus(`Image rotated ${state.rotation}° · Unsaved adjustments`);
+  }
+
+  function pointerMidpoint(a, b) { return { x: (a.x + b.x) / 2, y: (a.y + b.y) / 2 }; }
+  function pointerDistance(a, b) { return Math.hypot(a.x - b.x, a.y - b.y); }
+
+  function startGesture() {
+    const points = [...state.pointers.values()];
+    if (points.length >= 2) {
+      state.gesture = { type: 'pinch', distance: Math.max(1, pointerDistance(points[0], points[1])), zoom: state.zoom,
+        panX: state.panX, panY: state.panY, midpoint: pointerMidpoint(points[0], points[1]) };
+    } else if (points.length === 1) {
+      state.gesture = { type: 'pan', x: points[0].x, y: points[0].y, panX: state.panX, panY: state.panY };
+    } else state.gesture = null;
+  }
+
+  function updateGesture() {
+    const points = [...state.pointers.values()];
+    const gesture = state.gesture;
+    if (!gesture || !points.length) return;
+    const metrics = fitMetrics();
+    if (!metrics) return;
+    if (points.length >= 2) {
+      if (gesture.type !== 'pinch') { startGesture(); return; }
+      const midpoint = pointerMidpoint(points[0], points[1]);
+      const maxZoom = Math.min(64, Math.max(8, 3 / metrics.fitScale));
+      const nextZoom = Math.max(1, Math.min(maxZoom, gesture.zoom * pointerDistance(points[0], points[1]) / gesture.distance));
+      const startX = gesture.midpoint.x - metrics.width / 2, startY = gesture.midpoint.y - metrics.height / 2;
+      const currentX = midpoint.x - metrics.width / 2, currentY = midpoint.y - metrics.height / 2;
+      state.zoom = nextZoom;
+      state.panX = currentX - ((startX - gesture.panX) / gesture.zoom) * nextZoom;
+      state.panY = currentY - ((startY - gesture.panY) / gesture.zoom) * nextZoom;
+    } else if (gesture.type === 'pan' && state.zoom > 1.001) {
+      state.panX = gesture.panX + points[0].x - gesture.x;
+      state.panY = gesture.panY + points[0].y - gesture.y;
+    }
+    clampPan(metrics);
+    renderPreview();
   }
 
   function updateFromControl(key, value) {
@@ -285,7 +404,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.1',
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.2', rotation: state.rotation,
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -314,6 +433,8 @@
           state.settings[key] = Math.min(max, Math.max(min, value));
         }
       }
+      state.rotation = [0, 90, 180, 270].includes(Number(recipe.rotation)) ? Number(recipe.rotation) : 0;
+      state.panX = 0; state.panY = 0;
       state.showOriginal = false;
       syncControls();
       renderPreview();
@@ -340,6 +461,53 @@
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
   $('beforeBtn').addEventListener('click', () => { state.showOriginal = !state.showOriginal; renderPreview(); });
+  $('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.25));
+  $('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.25));
+  $('zoomFitBtn').addEventListener('click', () => { state.zoom = 1; state.panX = 0; state.panY = 0; renderPreview(); });
+  $('zoom100Btn').addEventListener('click', () => {
+    const metrics = fitMetrics();
+    if (metrics) setZoom(1 / metrics.fitScale);
+  });
+  $('rotateLeftBtn').addEventListener('click', () => rotateBy(-90));
+  $('rotateRightBtn').addEventListener('click', () => rotateBy(90));
+  const previewShell = $('canvasShell');
+  previewShell.addEventListener('pointerdown', event => {
+    if (!state.sourceImage) return;
+    event.preventDefault();
+    previewShell.setPointerCapture(event.pointerId);
+    const rect = previewShell.getBoundingClientRect();
+    state.pointers.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    startGesture();
+  });
+  previewShell.addEventListener('pointermove', event => {
+    if (!state.pointers.has(event.pointerId)) return;
+    const rect = previewShell.getBoundingClientRect();
+    state.pointers.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
+    updateGesture();
+  });
+  const endPointer = event => { state.pointers.delete(event.pointerId); startGesture(); };
+  previewShell.addEventListener('pointerup', endPointer);
+  previewShell.addEventListener('pointercancel', endPointer);
+  previewShell.addEventListener('lostpointercapture', endPointer);
+  previewShell.addEventListener('wheel', event => {
+    if (!state.sourceImage) return;
+    event.preventDefault();
+    const rect = previewShell.getBoundingClientRect();
+    setZoom(state.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), event.clientX - rect.left, event.clientY - rect.top);
+  }, { passive: false });
+  previewShell.addEventListener('keydown', event => {
+    if (!state.sourceImage) return;
+    if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(state.zoom * 1.25); }
+    else if (event.key === '-') { event.preventDefault(); setZoom(state.zoom / 1.25); }
+    else if (event.key === '0') { event.preventDefault(); state.zoom = 1; state.panX = 0; state.panY = 0; renderPreview(); }
+    else if (event.key === '1') { event.preventDefault(); const metrics = fitMetrics(); if (metrics) setZoom(1 / metrics.fitScale); }
+    else if (['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown'].includes(event.key) && state.zoom > 1) {
+      event.preventDefault();
+      state.panX += event.key === 'ArrowLeft' ? 40 : event.key === 'ArrowRight' ? -40 : 0;
+      state.panY += event.key === 'ArrowUp' ? 40 : event.key === 'ArrowDown' ? -40 : 0;
+      const metrics = fitMetrics(); if (metrics) clampPan(metrics); renderPreview();
+    }
+  });
   $('loadRecipeBtn').addEventListener('click', () => $('recipeInput').click());
   $('recipeInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) await loadRecipeFile(f); e.target.value = ''; });
   for (const key of Object.keys(LIMITS)) {
@@ -388,10 +556,11 @@
       state.fileName = name; state.fileType = ext.toUpperCase(); state.isNEF = isNEF;
       state.sourceImage = image; state.previewBytes = previewBytes; state.sourceBytes = new Uint8Array(buffer);
       state.parsed = parsed; state.exifSegment = parsed.exifSegment || null; state.settings = { ...SETTINGS_DEFAULT };
+      state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
       renderLoadedState({ name, size: buffer.byteLength }); syncControls(); renderPreview(); setEnabled(true);
       return { width: image.width, height: image.height, camera: parsed.model || '', maker: parsed.nikonSettings || [] };
     },
-    getState: () => ({ fileName: state.fileName, isNEF: state.isNEF, width: state.sourceImage && state.sourceImage.width, height: state.sourceImage && state.sourceImage.height, settings: { ...state.settings }, metadata: state.parsed && state.parsed.metadata, maker: state.parsed && state.parsed.nikonSettings }),
+    getState: () => ({ fileName: state.fileName, isNEF: state.isNEF, width: state.sourceImage && state.sourceImage.width, height: state.sourceImage && state.sourceImage.height, rotation: state.rotation, settings: { ...state.settings }, metadata: state.parsed && state.parsed.metadata, maker: state.parsed && state.parsed.nikonSettings }),
     setSetting: (key, value) => updateFromControl(key, value)
   };
 })();

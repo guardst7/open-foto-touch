@@ -1,8 +1,8 @@
 # Technical overview — Open Foto Touch
 
-Updated: 2026-11-30 · Current version: **0.3.1**
+Updated: 2026-12-01 · Current version: **0.3.2**
 
-Open Foto Touch is a local-first static browser editor published on [GitHub Pages](https://guardst7.github.io/open-foto-touch/). It includes phone layouts, standalone web app installation and verified offline app caching. The separate prebuilt Windows installer ZIP remains version 0.3.0.
+Open Foto Touch is a local-first static browser editor published on [GitHub Pages](https://guardst7.github.io/open-foto-touch/). Version 0.3.2 adds source-pixel zoom inspection, touch pinch/pan and 90° image rotation. It includes standalone web app installation and verified offline app caching. The separate prebuilt Windows installer ZIP remains version 0.3.0.
 
 ## Documentation map
 

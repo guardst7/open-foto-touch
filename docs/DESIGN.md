@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-11-30 · Describes implemented version **0.3.1**
+Updated: 2026-12-01 · Describes implemented version **0.3.2**
 
 ## Purpose and principles
 
@@ -22,9 +22,11 @@ The original specialist use case is a Nikon D5100 workflow. Genuine RAW developm
 | Start | Empty photo stage with Choose photo; export, save and comparison controls are disabled until loading succeeds. |
 | Open | File picker or drag/drop accepts JPEG and supported TIFF-based NEF/NRW/DNG containers. The app shows decoded dimensions and available metadata. |
 | Adjust | Controls update the preview. Numeric values show current adjustments; changing a control exits original-comparison mode. |
+| Inspect detail | Fit, 100%, stepped zoom, wheel zoom and keyboard +/- controls magnify the preview. Desktop users can drag to pan; touch users can pinch to zoom and drag to pan. The viewport is rendered from the decoded source at device-pixel resolution. |
+| Rotate | Rotate left/right turns the image in 90° increments. Rotation appears in the preview and exported JPEG and is stored in new recipes. |
 | Compare | Show original toggles between default processing and current settings without discarding edits. |
 | Reset | Reset edits/Reset all restore default settings. |
-| Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions. For RAW input, these are the embedded preview dimensions. |
+| Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions and includes the selected rotation. For RAW input, these are the embedded preview dimensions. Zoom and pan do not crop the export. |
 | Continue later | Save recipe downloads `<name>.rpd.json`. Reopen the source, then load the recipe to reapply settings. The recipe does not contain the photo. |
 | Install | Install app invokes the browser's native prompt when available, or shows installation guidance. |
 | Work offline | After Ready offline, the cached editor can reopen without a connection and edit locally selected files. |
@@ -78,7 +80,7 @@ Use native buttons, labeled range/select controls, keyboard activation for the p
 
 The narrow layout targets 44px action buttons, larger slider thumbs and 16px adjustment labels/select text. Some compact desktop labels and metadata remain small. A full keyboard, screen-reader, contrast and zoom audit has not been performed; do not assume complete accessibility compliance.
 
-Show understandable errors for unsupported inputs, absent RAW previews, decode failures, invalid recipes and export failures. Keep the RAW-preview notice and image dimensions visible in the workflow. Update messaging must tell users to save the recipe and export any wanted image before reload.
+Show understandable errors for unsupported inputs, absent RAW previews, decode failures, invalid recipes and export failures. Keep the RAW-preview notice and image dimensions visible in the workflow. Update messaging must tell users to save the recipe and export any wanted image before reload. The zoom percentage reports source-pixel scale relative to CSS pixels; 100% maps one decoded source pixel to one CSS pixel at its maximum size. On a high-DPI screen this uses multiple physical display pixels per source pixel.
 
 ## Installation and persistence expectations
 
@@ -88,6 +90,6 @@ Ready offline describes app-file availability. Photos, recipes and sessions are 
 
 ## Future decisions
 
-Genuine RAW decoding, source-linked recipe validation, durable edit recovery, crop/rotate, batch work, native wrappers and app-store distribution are unimplemented. Add features only when they support the simple correction workflow. Establish data handling, migration and rendering behavior before adding persistent photo storage or changing the processing architecture.
+Genuine RAW decoding, source-linked recipe validation, durable edit recovery, crop, batch work, native wrappers and app-store distribution are unimplemented. Rotation is a nondestructive 90° orientation operation, not a free-angle straighten tool. Add features only when they support the simple correction workflow. Establish data handling, migration and rendering behavior before adding persistent photo storage or changing the processing architecture.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation and [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for release evidence and next milestones.

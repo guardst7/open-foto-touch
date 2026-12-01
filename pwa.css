@@ -5,6 +5,12 @@
 .install-dialog p { margin:12px 0; }
 .install-dialog .btn { font-size:14px; min-height:44px; }
 .offline-status { white-space:nowrap; }
+.zoom-tools,.rotation-tools { display:flex; align-items:center; gap:5px; }
+.zoom-tools .btn,.rotation-tools .btn { min-height:32px; min-width:32px; justify-content:center; padding:5px 8px; }
+#zoomValue { min-width:46px; color:#e1ad62; text-align:center; font-size:10px; font-variant-numeric:tabular-nums; }
+.canvas-shell { width:100%; height:100%; max-width:none; max-height:none; flex:1 1 auto; min-width:0; min-height:0; overflow:hidden; box-shadow:none; touch-action:none; cursor:grab; }
+.canvas-shell:active { cursor:grabbing; }
+#preview { width:100%; height:100%; max-width:none; max-height:none; display:block; object-fit:fill; background:#080a0c; }
 .update-notice { position:fixed; z-index:40; bottom:40px; left:50%; transform:translateX(-50%); width:min(600px,calc(100% - 24px)); padding:12px 16px; display:flex; align-items:center; gap:12px; border:1px solid #947348; border-radius:10px; background:#29231d; box-shadow:var(--shadow); font-size:14px; }
 .update-notice .btn { flex-shrink:0; min-height:44px; font-size:14px; }
 #installAppBtn { white-space:nowrap; }
@@ -28,6 +34,9 @@
   .stage { order:0; min-height:380px; }
   .stage-head { height:auto; min-height:54px; padding:8px 12px; gap:8px; flex-wrap:wrap; }
   .stage-tools .btn { min-height:40px; font-size:13px; }
+  .zoom-tools,.rotation-tools { gap:4px; }
+  .zoom-tools .btn,.rotation-tools .btn { min-height:40px; min-width:40px; font-size:15px; }
+  #zoomValue { min-width:48px; font-size:12px; }
   .stage-wrap { flex:auto; height:45vh; height:45dvh; min-height:280px; padding:16px; }
   .canvas-shell { height:100%; width:100%; box-shadow:none; }
   #preview { max-height:100%; object-fit:contain; }

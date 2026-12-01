@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.2 — 2026-12-01
+
+- Added fit, 100%, stepped and pointer-centered zoom controls, plus pinch-to-zoom and pan gestures on touch screens.
+- The preview now renders a viewport-sized crop directly from the decoded source at device-pixel resolution so users can inspect sharpening and other adjustments without allocating a huge full-image preview canvas.
+- Added 90-degree left/right rotation to the preview and full-resolution JPEG export; rotation is retained in adjustment recipes.
+- Kept zoom and pan as viewing controls only. Original image data remains unchanged, and the export uses the full decoded JPEG or embedded RAW preview.
+
 ## 0.3.1 — 2026-11-30
 
 - Added standalone web app installation, branded PNG icons and install guidance.

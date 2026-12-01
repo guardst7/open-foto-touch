@@ -1,6 +1,6 @@
-# Open Foto Touch 0.3.1 — handoff index
+# Open Foto Touch 0.3.2 — handoff index
 
-Updated: 2026-11-30
+Updated: 2026-12-01
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
@@ -16,4 +16,4 @@ Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current re
 | [Test report](TEST_REPORT.md) | Verified checks and unverified scenarios |
 | [Changelog](CHANGELOG.md) | Version history |
 
-Version 0.3.1 is [published](https://guardst7.github.io/open-foto-touch/) with PWA installation, offline app loading and phone layouts. Full RAW development remains unimplemented. The prebuilt Windows installer ZIP remains 0.3.0. Work in `C:\Repos\open-foto-touch`, test, commit locally and push through normal Git.
+Version 0.3.2 adds zoom for source-pixel inspection, touch pinch/pan and rotated export. The hosted PWA is at [GitHub Pages](https://guardst7.github.io/open-foto-touch/); full RAW development remains unimplemented. The prebuilt Windows installer ZIP remains 0.3.0. Work in `C:\Repos\open-foto-touch`, test, commit locally and push through normal Git.

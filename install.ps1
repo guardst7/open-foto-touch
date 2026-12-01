@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $productName = 'Open Foto Touch'
-$productVersion = '0.3.1'
+$productVersion = '0.3.2'
 $programsRoot = Join-Path $env:LOCALAPPDATA 'Programs'
 $installDir = Join-Path $programsRoot $productName
 $stagingDir = Join-Path $programsRoot ($productName + '.staging')

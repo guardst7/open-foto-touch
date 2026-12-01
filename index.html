@@ -26,7 +26,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v5M20.5 12h-5M12 20.5v-5M3.5 12h5"/></svg></div>
-      <div><div class="brand-name">OPEN FOTO TOUCH</div><div class="brand-sub">FAST PHOTO EDITOR · VERSION 0.3.1</div></div>
+      <div><div class="brand-name">OPEN FOTO TOUCH</div><div class="brand-sub">FAST PHOTO EDITOR · VERSION 0.3.2</div></div>
     </div>
     <div class="top-actions">
       <button class="btn" id="openBtn" title="Open a JPEG or Nikon NEF RAW file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M3 10h18"/></svg>Open photo</button>
@@ -68,6 +68,17 @@
     <section class="stage">
       <div class="stage-head">
         <span class="stage-label">Image preview</span><span id="stageStatus" class="stage-status hidden">JPEG</span><span class="stage-fill"></span>
+        <div class="zoom-tools" role="group" aria-label="Preview zoom">
+          <button class="btn" id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
+          <output id="zoomValue" aria-live="polite">Fit</output>
+          <button class="btn" id="zoomInBtn" type="button" aria-label="Zoom in" title="Zoom in" disabled>+</button>
+          <button class="btn" id="zoom100Btn" type="button" title="View at 100%" disabled>100%</button>
+          <button class="btn" id="zoomFitBtn" type="button" title="Fit image to preview" disabled>Fit</button>
+        </div>
+        <div class="rotation-tools" role="group" aria-label="Rotate image">
+          <button class="btn" id="rotateLeftBtn" type="button" aria-label="Rotate left 90 degrees" title="Rotate left 90°" disabled>↶</button>
+          <button class="btn" id="rotateRightBtn" type="button" aria-label="Rotate right 90 degrees" title="Rotate right 90°" disabled>↻</button>
+        </div>
         <div class="stage-tools">
           <button class="btn" id="beforeBtn" disabled>Show original</button>
           <button class="btn" id="resetBtn" disabled>Reset edits</button>
@@ -80,7 +91,7 @@
           <div class="drop-copy">Drag a file here, or choose a photo from your computer.<br><strong>JPEG · Nikon NEF</strong> (embedded preview workflow)</div>
           <div class="drop-buttons"><button class="btn primary" id="dropOpenBtn">Choose photo</button></div>
         </div>
-        <div class="canvas-shell hidden" id="canvasShell"><canvas id="preview"></canvas></div>
+        <div class="canvas-shell hidden" id="canvasShell" tabindex="0" role="img" aria-label="Photo preview. Use plus and minus to zoom, arrow keys to pan."><canvas id="preview"></canvas></div>
       </div>
       <div id="nefNotice" class="notice">NEF preview mode: this build is editing the JPEG preview embedded in the NEF, not demosaicing the 14-bit sensor data. Export resolution is limited to that preview. The NEF itself and its Nikon MakerNotes are not rewritten.</div>
     </section>

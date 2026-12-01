@@ -1,6 +1,6 @@
 {
   "name": "open-foto-touch",
-  "version": "0.3.1",
+  "version": "0.3.2",
   "private": true,
   "description": "Open Foto Touch — Fast Photo Editor. A lightweight, local-first photo editor prototype.",
   "scripts": {
