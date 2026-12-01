@@ -493,7 +493,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.3', rotation: state.rotation,
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.4', rotation: state.rotation,
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
