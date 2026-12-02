@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.8 — 2026-12-01
+
+- Added a collapsed Image analysis section with a brightness histogram and sampled clipping percentages for the whole cropped image.
+- Added optional blue shadow and red highlight clipping warnings in the preview, excluded from JPEG export.
+
+
 ## 0.3.7 — 2026-12-01
 
 - Added an Export JPEG dialog with filename, quality, full size, common long-edge sizes and custom sizing. Shows output dimensions, preserves aspect ratio and prevents enlargement.

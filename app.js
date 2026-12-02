@@ -350,21 +350,42 @@
     state.panY = Math.max(-Math.max(0, (shownH - metrics.height) / 2), Math.min(Math.max(0, (shownH - metrics.height) / 2), state.panY));
   }
 
-  function renderViewport(canvas, settings, metrics) {
-    const dpr = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+  function renderViewport(canvas, settings, metrics, view=state, pixelRatio=window.devicePixelRatio || 1) {
+    const dpr = Math.min(3, Math.max(1, pixelRatio));
     const width = Math.max(1, Math.round(metrics.width * dpr));
     const height = Math.max(1, Math.round(metrics.height * dpr));
     if (canvas.width !== width || canvas.height !== height) { canvas.width = width; canvas.height = height; }
     const ctx = canvas.getContext('2d', { willReadFrequently: true });
     ctx.clearRect(0, 0, width, height);
-    const scale = metrics.fitScale * state.zoom * dpr;
+    const scale = metrics.fitScale * view.zoom * dpr;
     ctx.save();
-    ctx.translate((metrics.width / 2 + state.panX) * dpr, (metrics.height / 2 + state.panY) * dpr);
+    ctx.translate((metrics.width / 2 + view.panX) * dpr, (metrics.height / 2 + view.panY) * dpr);
     ctx.scale(scale, scale);
     ctx.beginPath(); ctx.rect(-metrics.imageW/2,-metrics.imageH/2,metrics.imageW,metrics.imageH); ctx.clip();
     OpenFotoCrop.draw(ctx,state.sourceImage,state.rotation,state.crop);
     ctx.restore();
     applyCanvasAdjustments(canvas, settings, 1.1 * scale);
+  }
+
+  let analysisCache=null;
+  function updateImageAnalysis(settings) {
+    if(!$('imageAnalysis').open) return;
+    const key=JSON.stringify([settings,state.rotation,state.crop]);
+    if(!analysisCache || analysisCache.source!==state.sourceImage || analysisCache.key!==key) {
+      const g=OpenFotoCrop.geometry(state.sourceImage,state.rotation,state.crop);
+      const factor=Math.min(1,512/Math.max(g.outputW,g.outputH));
+      const canvas=document.createElement('canvas');
+      const width=Math.max(1,Math.round(g.outputW*factor)),height=Math.max(1,Math.round(g.outputH*factor));
+      renderViewport(canvas,settings,{width,height,imageW:g.outputW,imageH:g.outputH,fitScale:Math.min(width/g.outputW,height/g.outputH)}, {zoom:1,panX:0,panY:0},1);
+      const pixels=canvas.getContext('2d').getImageData(0,0,width,height);
+      analysisCache={source:state.sourceImage,key,result:OpenFotoAnalysis.analyze(pixels.data)};
+    }
+    const result=analysisCache.result;
+    OpenFotoAnalysis.plot($('histogram'),result);
+    const percent=n=>`${(result.count?100*n/result.count:0).toFixed(1)}%`;
+    const summary=`Shadow clipping: ${percent(result.shadows)} · Highlight clipping: ${percent(result.highlights)} (sampled)`;
+    $('analysisSummary').textContent=summary;
+    $('histogram').setAttribute('aria-label',`Brightness histogram of the whole cropped image. ${summary}`);
   }
 
   function renderPreview() {
@@ -379,7 +400,15 @@
       if (!metrics) return;
       clampPan(metrics);
       canvas.style.width = '100%'; canvas.style.height = '100%';
-      renderViewport(canvas, state.showOriginal ? SETTINGS_DEFAULT : state.settings, metrics);
+      const settings=state.showOriginal ? SETTINGS_DEFAULT : state.settings;
+      renderViewport(canvas, settings, metrics);
+      updateImageAnalysis(settings);
+      if($('shadowWarning').checked || $('highlightWarning').checked) {
+        const ctx=canvas.getContext('2d');
+        const pixels=ctx.getImageData(0,0,canvas.width,canvas.height);
+        OpenFotoAnalysis.overlay(pixels.data,$('shadowWarning').checked,$('highlightWarning').checked);
+        ctx.putImageData(pixels,0,0);
+      }
       state.currentCanvas = canvas;
       updateZoomLabel(metrics);
       $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Use plus and minus to zoom and arrow keys to pan.`);
@@ -590,7 +619,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.7', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.8', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -785,6 +814,8 @@
     if (files && files.length) { try { await loadFile(files[0]); } catch (_) {} }
   });
   window.addEventListener('resize', renderPreview);
+  $('imageAnalysis').addEventListener('toggle',renderPreview);
+  ['shadowWarning','highlightWarning'].forEach(id=>$(id).addEventListener('change',renderPreview));
 
   // Test harness hook; it accepts bytes locally and does not expose file-system access.
   window.OpenFotoTouch = {
