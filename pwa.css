@@ -1,4 +1,10 @@
 [hidden] { display: none !important; }
+.custom-presets { margin:10px 0 16px; border-block:1px solid #2a353e; padding:8px 0; }
+.custom-presets summary { min-height:40px; cursor:pointer; padding:10px 0; font-weight:600; }
+.custom-presets label { display:block; margin:10px 0 6px; color:#96a4ae; font-size:12px; }
+.preset-actions { display:flex; gap:6px; flex-wrap:wrap; margin:8px 0; }
+.custom-presets .btn { min-height:44px; }
+#saveCustomPreset { margin-top:8px; }
 .image-analysis { margin:16px 0; border-block:1px solid #2a353e; padding:10px 0; }
 .image-analysis summary { cursor:pointer; min-height:36px; padding:8px 0; font-weight:600; }
 .image-analysis canvas { display:block; width:100%; height:96px; margin-top:8px; }

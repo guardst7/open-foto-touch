@@ -44,6 +44,26 @@
     ['resetBtn', 'resetAllBtn', 'loadRecipeBtn'].forEach(id => { $(id).disabled = locked || (id !== 'loadRecipeBtn' && !state.sourceImage); });
     $('adjustmentsSidebar').classList.toggle('adjustments-locked', locked);
     $('cropBtn').disabled = locked || !state.sourceImage;
+    syncCustomPresetButtons();
+  }
+  function presetStore() {return OpenFotoPresets.create(window.localStorage,SETTINGS_DEFAULT,LIMITS);}
+  function syncCustomPresetButtons() {
+    const selected=!!$('customPresetSelect').value;
+    $('applyCustomPreset').disabled=!selected||!state.sourceImage||state.adjustmentsLocked;
+    $('saveCustomPreset').disabled=!state.sourceImage;
+    $('renameCustomPreset').disabled=!selected;
+    $('deleteCustomPreset').disabled=!selected;
+  }
+  function presetMessage(message) {$('customPresetMessage').textContent=message;}
+  function refreshCustomPresets(selected=$('customPresetSelect').value) {
+    const select=$('customPresetSelect');
+    try {
+      const presets=presetStore().list();
+      select.replaceChildren(new Option('Choose a preset',''));
+      presets.forEach(p=>select.add(new Option(p.name,p.id)));
+      select.value=presets.some(p=>p.id===selected)?selected:'';
+      syncCustomPresetButtons();return presets;
+    } catch(error) {presetMessage(error.message||'Preset storage is unavailable in this browser.');return null;}
   }
   function captureEditState() { return { settings: { ...state.settings }, rotation: state.rotation, crop: { ...state.crop } }; }
   function editStatesEqual(a, b) {
@@ -619,7 +639,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.8', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.9', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -680,6 +700,42 @@
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
   $('undoBtn').addEventListener('click', undoEdit);
+  $('customPresetSelect').addEventListener('change',()=>{
+    const presets=refreshCustomPresets();
+    const preset=presets?.find(p=>p.id===$('customPresetSelect').value);
+    if(preset)$('customPresetName').value=preset.name;
+    if(presets)presetMessage('');
+  });
+  $('saveCustomPreset').addEventListener('click',()=>{
+    if(!state.sourceImage)return;
+    try {
+      const id=presetStore().save($('customPresetName').value,state.settings);
+      refreshCustomPresets(id);presetMessage('Preset saved on this device.');
+    }catch(error){presetMessage(error.message||'Could not save the preset.');}
+  });
+  $('applyCustomPreset').addEventListener('click',()=>{
+    if(state.adjustmentsLocked||!state.sourceImage)return;
+    try {
+      const preset=presetStore().list().find(p=>p.id===$('customPresetSelect').value);
+      if(!preset)throw new Error('Select an existing preset.');
+      recordEdit(()=>{state.settings={...preset.settings};state.showOriginal=false;syncControls();});
+      renderPreview();setStatus(`Preset applied: ${preset.name}`);presetMessage('Preset applied. Undo restores your previous settings.');
+    }catch(error){presetMessage(error.message||'Could not apply the preset.');}
+  });
+  $('renameCustomPreset').addEventListener('click',()=>{
+    try {
+      presetStore().rename($('customPresetSelect').value,$('customPresetName').value);
+      refreshCustomPresets();presetMessage('Preset renamed.');
+    }catch(error){presetMessage(error.message||'Could not rename the preset.');}
+  });
+  $('deleteCustomPreset').addEventListener('click',()=>{
+    const select=$('customPresetSelect'),name=select.selectedOptions[0]?.textContent;
+    if(!select.value||!confirm(`Delete preset “${name}” from this device?`))return;
+    try {presetStore().remove(select.value);refreshCustomPresets('');$('customPresetName').value='';presetMessage('Preset deleted. Current photo settings are unchanged.');}
+    catch(error){presetMessage(error.message||'Could not delete the preset.');}
+  });
+  window.addEventListener('storage',event=>{if(event.key===OpenFotoPresets.KEY||event.key===null)refreshCustomPresets();});
+  refreshCustomPresets();
   $('cropBtn').addEventListener('click', () => {
     if (state.adjustmentsLocked || !state.sourceImage) return;
     OpenFotoCrop.open(state.sourceImage,state.rotation,state.crop, crop => {

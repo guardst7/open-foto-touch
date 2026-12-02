@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.9 — 2026-12-01
+
+- Added My presets near Tone preset: save current adjustments under a name, apply to another photo, rename or delete. Presets persist in this browser on the device.
+- Applying a preset respects Lock and is a single undoable edit. Crop and rotation are excluded.
+
+
 ## 0.3.8 — 2026-12-01
 
 - Added a collapsed Image analysis section with a brightness histogram and sampled clipping percentages for the whole cropped image.

@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.8**
+Updated: 2026-12-01 · Describes implemented version **0.3.9**
 
 ## System boundary
 
@@ -77,7 +77,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.8",
+  "appVersion": "0.3.9",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",
@@ -135,14 +135,18 @@ The 0.3.1 baseline demonstrated offline reload/local JPEG editing/export with th
 
 Relevant extension risks include genuine RAW sample coverage, recipe source identity/round trips, failed-load/session cleanup, main-thread processing cost, metadata correctness, storage eviction and multi-window updates. See [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for priorities and [DESIGN.md](DESIGN.md) for product constraints.
 
-## Crop geometry (0.3.8)
+## Crop geometry (0.3.9)
 
 crop.js owns normalized crop bounds in quarter-rotated image coordinates and a straighten angle. A shared draw transform serves the viewport and exported JPEG. The straighten cover factor is calculated from the inverse-rotated output corners, preserving the base rectangle without transparent edges. Output dimensions are the crop fraction of the rotated decoded dimensions. The viewport remains bounded by the screen. Export makes one cropped output canvas after adjustment processing. History snapshots and recipe files include crop; older recipes without crop use the full image. The existing recipe format version remains compatible, although older app versions ignore the added crop field. crop.js is included in offline inventory and Windows installer payload.
 
-## Export options (0.3.8)
+## Export options (0.3.9)
 
 export-options.js owns output size calculation, filename cleanup, and the transient export dialog. app.js renders adjustments and crop at decoded resolution, downsizes once if requested, encodes at the chosen quality, preserves existing EXIF handling and downloads the blob. Settings are per-export and are not saved in recipes. This implementation retains the existing full-resolution rendering allocation before downsizing. The new module is included in the offline inventory and installer payload.
 
-## Image analysis (0.3.8)
+## Image analysis (0.3.9)
 
 image-analysis.js provides a 256-bin brightness histogram, clipping counts and preview mask coloring. Transparent viewport padding is excluded. Histogram inputs are an adjusted, cropped rendering bounded to a 512-pixel long edge; the cache depends on source identity, settings, rotation and crop. Zoom/pan do not invalidate it. Analysis renders only when its section is open. Preview masks are applied after ordinary viewport rendering and analysis, so histogram values never include overlay colors. Export uses the independent canvas render path. The module is included in the installer and offline build inventory.
+
+## Preset persistence (0.3.9)
+
+presets.js stores a versioned envelope under localStorage key open-foto-touch:custom-presets:v1. CRUD operations reread storage before writing, validate the envelope, enforce unique names, whitelist settings and clamp numeric values. Malformed or inaccessible storage produces a visible error instead of replacing data. The storage event refreshes other open windows. app.js applies a preset through the edit-history transaction path. Presets have no image bytes, crop or rotation. The module is included in the offline inventory and installer payload. Storage remains origin-local and subject to browser clearing/private-mode restrictions.
