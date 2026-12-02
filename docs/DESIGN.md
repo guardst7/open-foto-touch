@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.6**
+Updated: 2026-12-01 · Describes implemented version **0.3.7**
 
 ## Purpose and principles
 
@@ -97,6 +97,10 @@ Genuine RAW decoding, source-linked recipe validation, durable edit recovery, cr
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation and [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for release evidence and next milestones.
 
-## Crop and straighten (0.3.6)
+## Crop and straighten (0.3.7)
 
 One Crop & straighten button below Undo/Redo opens a temporary dialog. The dialog uses the available screen width with a bounded photo preview and controls below, keeping permanent sidebar space small. On touch screens, 24 CSS pixel corner hit areas support resizing; dragging inside moves the frame. Width/height sliders provide keyboard and alternate touch input. Aspect choices are Free, Original, Square, 4:3, 4:5 and 16:9. Straighten spans -15 to +15 degrees and automatically enlarges the image to cover empty corners. Apply records one undo step; Cancel/Escape discard the draft. Lock disables the tool. The crop tool preview shows source colors; the main preview shows the applied adjustments.
+
+## Export options (0.3.7)
+
+Both Export JPEG buttons open the same compact dialog, adding no permanent sidebar controls. Defaults are the source filename plus _edited.jpg, quality 94%, and full cropped dimensions. Users can choose 2560, 1920 or 1280 pixels on the long edge, or a custom positive integer. The dialog displays resulting width and height, preserves aspect ratio, and never enlarges. Cancel/Escape closes without exporting; Save JPEG renders and downloads the output. Background scrolling is frozen until close. Errors remain visible and allow retry. The browser decides where downloads are stored.

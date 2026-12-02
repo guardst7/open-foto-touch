@@ -551,25 +551,36 @@
     setTimeout(() => URL.revokeObjectURL(url), 2500);
   }
 
-  async function exportJpeg() {
+  function exportJpeg() {
     if (!state.sourceImage) return;
-    setStatus('Rendering full-resolution JPEG…');
+    const g=OpenFotoCrop.geometry(state.sourceImage,state.rotation,state.crop);
+    const stem=state.fileName.replace(/\.[^.]+$/, '')||'edited-photo';
+    OpenFotoExport.open(Math.round(g.outputW),Math.round(g.outputH),`${stem}_edited.jpg`,saveExportJpeg);
+  }
+
+  async function saveExportJpeg(options) {
+    setStatus('Preparing JPEG…');
     $('exportBtn').disabled = true;
     $('exportBottomBtn').disabled = true;
     try {
       // Full dimensions of the source JPEG or the NEF's embedded preview.
-      const canvas = renderToCanvas(state.sourceImage, state.settings, 0);
-      const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('JPEG encoding failed.')), 'image/jpeg', 0.94));
+      let canvas = renderToCanvas(state.sourceImage, state.settings, 0);
+      if(canvas.width!==options.width || canvas.height!==options.height) {
+        const resized=document.createElement('canvas');resized.width=options.width;resized.height=options.height;
+        const ctx=resized.getContext('2d');ctx.imageSmoothingEnabled=true;ctx.imageSmoothingQuality='high';
+        ctx.drawImage(canvas,0,0,resized.width,resized.height);canvas.width=1;canvas.height=1;canvas=resized;
+      }
+      const blob = await new Promise((resolve, reject) => canvas.toBlob(b => b ? resolve(b) : reject(new Error('JPEG encoding failed.')), 'image/jpeg', options.quality));
       const encoded = new Uint8Array(await blob.arrayBuffer());
       const withExif = state.exifSegment ? OpenFotoTouchCore.injectExif(encoded, state.exifSegment) : encoded;
       const outBlob = new Blob([withExif], { type: 'image/jpeg' });
-      const stem = state.fileName.replace(/\.[^.]+$/, '') || 'edited-photo';
-      downloadBlob(outBlob, `${stem}_edited.jpg`);
+      downloadBlob(outBlob, options.filename);
       setStatus('JPEG exported');
       showToast('Edited JPEG exported');
     } catch (error) {
       setStatus('Export failed');
       showToast(error && error.message ? error.message : 'JPEG export failed.', 'error');
+      throw error;
     } finally {
       $('exportBtn').disabled = false;
       $('exportBottomBtn').disabled = false;
@@ -579,7 +590,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.6', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.7', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.7 — 2026-12-01
+
+- Added an Export JPEG dialog with filename, quality, full size, common long-edge sizes and custom sizing. Shows output dimensions, preserves aspect ratio and prevents enlargement.
+- Dialog locks background scrolling and supports Cancel and Escape. Existing crop/rotation/adjustments apply to output.
+
+
 ## Crop edge resizing fix — 2026-12-01
 
 - Added draggable handles on all four crop edges, larger touch targets, and aspect-preserving edge resizing. Previously only corners resized; dragging an edge could attempt to move a full-size frame.
