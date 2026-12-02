@@ -3,6 +3,7 @@
 
   const $ = id => document.getElementById(id);
   const SETTINGS_DEFAULT = Object.freeze({ exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, pictureControl: 'Standard', temperature: 0, tint: 0, saturation: 0, sharpness: 0 });
+  const HISTORY_LIMIT = 50;
   const CONTROL_LABELS = {
     exposure: v => `${Number(v).toFixed(1)} EV`, brightness: v => String(Math.round(v)), contrast: v => String(Math.round(v)),
     highlights: v => String(Math.round(v)), shadows: v => String(Math.round(v)), temperature: v => String(Math.round(v)),
@@ -17,7 +18,8 @@
     sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
-    focusView: false, previousView: null, adjustmentsLocked: true
+    focusView: false, previousView: null, adjustmentsLocked: true,
+    undoStack: [], redoStack: [], historyTransaction: null
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -32,14 +34,78 @@
     showToast.timer = setTimeout(() => node.classList.remove('show'), 2500);
   }
   function setEnabled(enabled) {
-    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn', 'fullscreenBtn'].forEach(id => { $(id).disabled = !enabled; });
+    ['exportBtn', 'exportBottomBtn', 'saveRecipeBtn', 'resetBtn', 'resetAllBtn', 'beforeBtn', 'undoBtn', 'redoBtn', 'rotateLeftBtn', 'rotateRightBtn', 'zoomOutBtn', 'zoomInBtn', 'zoom100Btn', 'zoomFitBtn', 'fullscreenBtn'].forEach(id => { $(id).disabled = !enabled; });
     syncAdjustmentLock();
+    syncHistoryButtons();
   }
   function syncAdjustmentLock() {
     const locked = state.adjustmentsLocked;
     document.querySelectorAll('#adjustmentsSidebar input.range, #adjustmentsSidebar #pictureControl').forEach(control => { control.disabled = locked; });
     ['resetBtn', 'resetAllBtn', 'loadRecipeBtn'].forEach(id => { $(id).disabled = locked || (id !== 'loadRecipeBtn' && !state.sourceImage); });
     $('adjustmentsSidebar').classList.toggle('adjustments-locked', locked);
+  }
+  function captureEditState() { return { settings: { ...state.settings }, rotation: state.rotation }; }
+  function editStatesEqual(a, b) {
+    return a.rotation === b.rotation && JSON.stringify(a.settings) === JSON.stringify(b.settings);
+  }
+  function syncHistoryButtons() {
+    if (!$('undoBtn') || !$('redoBtn')) return;
+    $('undoBtn').disabled = !state.sourceImage || !state.undoStack.length;
+    $('redoBtn').disabled = !state.sourceImage || !state.redoStack.length;
+  }
+  function clearEditHistory() {
+    state.undoStack = [];
+    state.redoStack = [];
+    state.historyTransaction = null;
+    syncHistoryButtons();
+  }
+  function beginHistoryTransaction() {
+    if (!state.sourceImage || state.historyTransaction) return;
+    state.historyTransaction = captureEditState();
+  }
+  function commitHistoryTransaction() {
+    if (!state.historyTransaction) return;
+    const previous = state.historyTransaction;
+    state.historyTransaction = null;
+    if (editStatesEqual(previous, captureEditState())) return;
+    state.undoStack.push(previous);
+    if (state.undoStack.length > HISTORY_LIMIT) state.undoStack.shift();
+    state.redoStack = [];
+    syncHistoryButtons();
+  }
+  function recordEdit(action) {
+    if (!state.sourceImage) return action();
+    commitHistoryTransaction();
+    const previous = captureEditState();
+    action();
+    if (editStatesEqual(previous, captureEditState())) return;
+    state.undoStack.push(previous);
+    if (state.undoStack.length > HISTORY_LIMIT) state.undoStack.shift();
+    state.redoStack = [];
+    syncHistoryButtons();
+  }
+  function applyEditState(snapshot, status) {
+    const rotationChanged = state.rotation !== snapshot.rotation;
+    state.settings = { ...snapshot.settings };
+    state.rotation = snapshot.rotation;
+    if (rotationChanged) { state.panX = 0; state.panY = 0; }
+    state.showOriginal = false;
+    syncControls();
+    renderPreview();
+    setStatus(status);
+    syncHistoryButtons();
+  }
+  function undoEdit() {
+    commitHistoryTransaction();
+    if (!state.undoStack.length || !state.sourceImage) return;
+    state.redoStack.push(captureEditState());
+    applyEditState(state.undoStack.pop(), 'Edit undone');
+  }
+  function redoEdit() {
+    commitHistoryTransaction();
+    if (!state.redoStack.length || !state.sourceImage) return;
+    state.undoStack.push(captureEditState());
+    applyEditState(state.redoStack.pop(), 'Edit redone');
   }
   function formatBytes(n) {
     if (!Number.isFinite(n)) return '—';
@@ -121,6 +187,7 @@
       state.settings = { ...SETTINGS_DEFAULT };
       state.showOriginal = false;
       state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
+      clearEditHistory();
       syncControls();
       renderLoadedState(file);
       renderPreview();
@@ -306,7 +373,8 @@
       state.currentCanvas = canvas;
       updateZoomLabel(metrics);
       $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Use plus and minus to zoom and arrow keys to pan.`);
-      $('beforeBtn').textContent = state.showOriginal ? 'Show edited' : 'Show original';
+      $('beforeBtn').textContent = state.showOriginal ? 'Showing original' : 'Hold to compare';
+      $('beforeBtn').setAttribute('aria-pressed', String(state.showOriginal));
       $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'RAW' : 'JPEG');
     });
   }
@@ -328,10 +396,12 @@
 
   function rotateBy(degrees) {
     if (!state.sourceImage) return;
-    state.rotation = (state.rotation + degrees + 360) % 360;
-    state.panX = 0; state.panY = 0;
-    renderPreview();
-    setStatus(`Image rotated ${state.rotation}° · Unsaved adjustments`);
+    recordEdit(() => {
+      state.rotation = (state.rotation + degrees + 360) % 360;
+      state.panX = 0; state.panY = 0;
+      renderPreview();
+      setStatus(`Image rotated ${state.rotation}° · Unsaved adjustments`);
+    });
   }
 
   function setSidebarVisible(sidebar, visible) {
@@ -437,8 +507,9 @@
     renderPreview();
   }
 
-  function updateFromControl(key, value) {
+  function updateFromControl(key, value, deferHistoryCommit) {
     if (state.adjustmentsLocked) return;
+    beginHistoryTransaction();
     const [min, max] = LIMITS[key];
     const val = Math.max(min, Math.min(max, Number(value)));
     state.settings[key] = val;
@@ -446,15 +517,18 @@
     if (state.showOriginal) state.showOriginal = false;
     renderPreview();
     setStatus('Unsaved adjustments');
+    if (!deferHistoryCommit) commitHistoryTransaction();
   }
 
   function resetSettings() {
     if (state.adjustmentsLocked) return;
-    state.settings = { ...SETTINGS_DEFAULT };
-    state.showOriginal = false;
-    syncControls();
-    renderPreview();
-    setStatus(state.file ? 'Adjustments reset' : 'Ready');
+    recordEdit(() => {
+      state.settings = { ...SETTINGS_DEFAULT };
+      state.showOriginal = false;
+      syncControls();
+      renderPreview();
+      setStatus(state.file ? 'Adjustments reset' : 'Ready');
+    });
   }
 
   function downloadBlob(blob, filename) {
@@ -493,7 +567,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.4', rotation: state.rotation,
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.5', rotation: state.rotation,
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -510,24 +584,27 @@
       if (!recipe || !['open-foto-touch-recipe', 'photo-desk-editor-recipe', 'nikon-photo-desk-recipe'].includes(recipe.format) || recipe.version !== 1 || !recipe.settings) {
         throw new Error('This is not a supported Open Foto Touch recipe.');
       }
-      for (const key of Object.keys(SETTINGS_DEFAULT)) {
-        if (key === 'pictureControl') {
-          const allowed = ['Standard', 'Neutral', 'Vivid', 'Monochrome', 'Portrait', 'Landscape'];
-          if (allowed.includes(recipe.settings[key])) state.settings[key] = recipe.settings[key];
-          continue;
+      if (state.adjustmentsLocked) return;
+      recordEdit(() => {
+        for (const key of Object.keys(SETTINGS_DEFAULT)) {
+          if (key === 'pictureControl') {
+            const allowed = ['Standard', 'Neutral', 'Vivid', 'Monochrome', 'Portrait', 'Landscape'];
+            if (allowed.includes(recipe.settings[key])) state.settings[key] = recipe.settings[key];
+            continue;
+          }
+          const value = Number(recipe.settings[key]);
+          if (Number.isFinite(value)) {
+            const [min, max] = LIMITS[key];
+            state.settings[key] = Math.min(max, Math.max(min, value));
+          }
         }
-        const value = Number(recipe.settings[key]);
-        if (Number.isFinite(value)) {
-          const [min, max] = LIMITS[key];
-          state.settings[key] = Math.min(max, Math.max(min, value));
-        }
-      }
-      state.rotation = [0, 90, 180, 270].includes(Number(recipe.rotation)) ? Number(recipe.rotation) : 0;
-      state.panX = 0; state.panY = 0;
-      state.showOriginal = false;
-      syncControls();
-      renderPreview();
-      setStatus('Recipe loaded');
+        state.rotation = [0, 90, 180, 270].includes(Number(recipe.rotation)) ? Number(recipe.rotation) : 0;
+        state.panX = 0; state.panY = 0;
+        state.showOriginal = false;
+        syncControls();
+        renderPreview();
+        setStatus('Recipe loaded');
+      });
       showToast('Recipe applied');
     } catch (error) {
       showToast(error && error.message ? error.message : 'Could not load recipe.', 'error');
@@ -549,13 +626,39 @@
   $('exportBottomBtn').addEventListener('click', exportJpeg);
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
+  $('undoBtn').addEventListener('click', undoEdit);
+  $('redoBtn').addEventListener('click', redoEdit);
   $('adjustmentLock').addEventListener('change', event => {
     state.adjustmentsLocked = event.target.checked;
     syncAdjustmentLock();
     setStatus(state.adjustmentsLocked ? 'Adjustments locked' : 'Adjustments unlocked');
   });
   syncAdjustmentLock();
-  $('beforeBtn').addEventListener('click', () => { state.showOriginal = !state.showOriginal; renderPreview(); });
+  const comparisonButton = $('beforeBtn');
+  const showOriginalWhileHeld = () => {
+    if (state.showOriginal) return;
+    state.showOriginal = true;
+    renderPreview();
+  };
+  const showEditedAgain = () => {
+    if (!state.showOriginal) return;
+    state.showOriginal = false;
+    renderPreview();
+  };
+  comparisonButton.addEventListener('pointerdown', event => {
+    if (!state.sourceImage) return;
+    event.preventDefault();
+    comparisonButton.setPointerCapture(event.pointerId);
+    showOriginalWhileHeld();
+  });
+  ['pointerup', 'pointercancel', 'lostpointercapture'].forEach(name => comparisonButton.addEventListener(name, showEditedAgain));
+  comparisonButton.addEventListener('keydown', event => {
+    if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); showOriginalWhileHeld(); }
+  });
+  comparisonButton.addEventListener('keyup', event => {
+    if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); showEditedAgain(); }
+  });
+  comparisonButton.addEventListener('blur', showEditedAgain);
   $('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.25));
   $('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.25));
   $('zoomFitBtn').addEventListener('click', () => { state.zoom = 1; state.panX = 0; state.panY = 0; renderPreview(); });
@@ -620,14 +723,20 @@
   $('loadRecipeBtn').addEventListener('click', () => $('recipeInput').click());
   $('recipeInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) await loadRecipeFile(f); e.target.value = ''; });
   for (const key of Object.keys(LIMITS)) {
-    $(key).addEventListener('input', e => updateFromControl(key, e.target.value));
+    const control = $(key);
+    control.addEventListener('pointerdown', beginHistoryTransaction);
+    control.addEventListener('keydown', beginHistoryTransaction);
+    control.addEventListener('input', e => updateFromControl(key, e.target.value, true));
+    ['change', 'pointerup', 'pointercancel', 'keyup', 'blur'].forEach(name => control.addEventListener(name, commitHistoryTransaction));
   }
   $('pictureControl').addEventListener('change', e => {
     const allowed = ['Standard', 'Neutral', 'Vivid', 'Monochrome', 'Portrait', 'Landscape'];
-    state.settings.pictureControl = allowed.includes(e.target.value) ? e.target.value : 'Standard';
-    if (state.showOriginal) state.showOriginal = false;
-    renderPreview();
-    setStatus('Unsaved adjustments');
+    recordEdit(() => {
+      state.settings.pictureControl = allowed.includes(e.target.value) ? e.target.value : 'Standard';
+      if (state.showOriginal) state.showOriginal = false;
+      renderPreview();
+      setStatus('Unsaved adjustments');
+    });
   });
   $('resetAllBtn').disabled = true;
   $('exportBtn').disabled = true;
@@ -667,6 +776,7 @@
       state.sourceImage = image; state.previewBytes = previewBytes; state.sourceBytes = new Uint8Array(buffer);
       state.parsed = parsed; state.exifSegment = parsed.exifSegment || null; state.settings = { ...SETTINGS_DEFAULT };
       state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
+      clearEditHistory();
       renderLoadedState({ name, size: buffer.byteLength }); syncControls(); renderPreview(); setEnabled(true);
       return { width: image.width, height: image.height, camera: parsed.model || '', maker: parsed.nikonSettings || [] };
     },

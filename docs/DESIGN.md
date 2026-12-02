@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.4**
+Updated: 2026-12-01 · Describes implemented version **0.3.5**
 
 ## Purpose and principles
 
@@ -22,9 +22,11 @@ The original specialist use case is a Nikon D5100 workflow. Genuine RAW developm
 | Start | Empty photo stage with Choose photo; export, save and comparison controls are disabled until loading succeeds. |
 | Open | File picker or drag/drop accepts JPEG and supported TIFF-based NEF/NRW/DNG containers. The app shows decoded dimensions and available metadata. |
 | Adjust | Controls update the preview. Numeric values show current adjustments; changing a control exits original-comparison mode. |
+| Lock edits | Lock starts checked to protect touch users from accidental slider changes while scrolling. Uncheck it to edit; undo/redo remain explicit actions. |
 | Inspect detail | Fit, 100%, stepped zoom, wheel zoom and keyboard +/- controls magnify the preview. Desktop users can drag to pan; touch users can pinch to zoom and drag to pan. The viewport is rendered from the decoded source at device-pixel resolution. |
 | Rotate | Rotate left/right turns the image in 90° increments. Rotation appears in the preview and exported JPEG and is stored in new recipes. |
-| Compare | Show original toggles between default processing and current settings without discarding edits. |
+| Compare | Press and hold **Hold to compare** to see the original processing; release to return to the current edit. This comparison does not discard edits. |
+| Undo/redo | Undo and Redo reverse the most recent adjustment, tone preset, reset, rotation or recipe load. A continuous slider drag is one history step. History is in memory, bounded to 50 edits, and resets when a different photo is opened. |
 | Review full screen | Full screen hides the top bar, sidebars and footer, fits the edited photo to the screen, and leaves a small preview toolbar with an exit control. It restores the prior zoom/pan when leaving. |
 | Reset | Reset edits/Reset all restore default settings. |
 | Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions and includes the selected rotation. For RAW input, these are the embedded preview dimensions. Zoom and pan do not crop the export. |

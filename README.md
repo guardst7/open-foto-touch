@@ -1,11 +1,11 @@
 # Open Foto Touch
 
 **Fast Photo Editor**  
-Version 0.3.4 · Free-to-use project · Local-first browser application
+Version 0.3.5 · Free-to-use project · Local-first browser application
 
 Open Foto Touch is intended to be a small, fast, straightforward photo editor for everyday corrections. The goal is to make common adjustments easy to find and quick to use, without the complexity and feature bloat of large creative suites.
 
-[Open the app](https://guardst7.github.io/open-foto-touch/) in Chrome, Edge or Safari. Version 0.3.4 adds a Lock checkbox to prevent accidental adjustment changes while scrolling on touch screens. It also includes collapsible desktop sidebars, full-screen photo review, source-pixel zoom, touch pinch/pan and 90° rotation. Photos are processed on your device.
+[Open the app](https://guardst7.github.io/open-foto-touch/) in Chrome, Edge or Safari. Version 0.3.5 adds Undo/Redo and press-and-hold original comparison. It also includes a Lock checkbox to prevent accidental adjustment changes while scrolling on touch screens, collapsible desktop sidebars, full-screen photo review, source-pixel zoom, touch pinch/pan and 90° rotation. Photos are processed on your device.
 
 ## Install the web app
 
@@ -15,11 +15,11 @@ Open Foto Touch is intended to be a small, fast, straightforward photo editor fo
 - Edits are held in memory. Export your photo and save a recipe before closing or updating; the app does not automatically save photos or recipes.
 - New releases wait while the app is open. Save your work, then select **Update app** and confirm the reload, or close all app windows and reopen. Browser storage eviction/clearing may require another online visit.
 
-The existing script-based Windows installer ZIP remains the older 0.3.0 desktop package. Installing the hosted web app is the recommended way to use 0.3.4.
+The existing script-based Windows installer ZIP remains the older 0.3.0 desktop package. Installing the hosted web app is the recommended way to use 0.3.5.
 
 ## Important RAW limitation — read before using NEF files
 
-**Version 0.3.4 is not a full RAW developer.** It edits JPEGs at their decoded dimensions and edits the embedded JPEG preview extracted from supported TIFF-based RAW containers.
+**Version 0.3.5 is not a full RAW developer.** It edits JPEGs at their decoded dimensions and edits the embedded JPEG preview extracted from supported TIFF-based RAW containers.
 
 - Supported input extensions are `.jpg`, `.jpeg`, `.nef`, `.nrw`, and `.dng`.
 - For NEF/NRW/DNG files, the application parses TIFF directories and selects a recognized embedded JPEG preview when present. It does not demosaic or develop the original RAW sensor data.
@@ -119,6 +119,7 @@ The next meaningful product milestone is verified full-resolution D5100 RAW proc
 
 ## Version
 
+0.3.5 — Undo/Redo history and press-and-hold original comparison.
 0.3.4 — Lock adjustment controls to prevent accidental touch changes.
 0.3.3 — App copy cleanup, collapsible desktop sidebars and full-screen photo review.
 

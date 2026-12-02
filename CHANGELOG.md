@@ -1,5 +1,10 @@
 # Changelog
 
+## 0.3.5 — 2026-12-01
+
+- Added Undo and Redo for adjustment changes, tone presets, reset, image rotation and recipe loading. Continuous slider drags are grouped as one edit; history is limited to 50 in-memory states and resets when another photo opens.
+- Changed the original comparison control to show the original only while pressed, restoring the current edit on release.
+
 ## 0.3.4 — 2026-12-01
 
 - Added a **Lock** checkbox in the Adjustments heading to disable sliders, the tone preset, reset actions and recipe loading while preserving the current settings.
