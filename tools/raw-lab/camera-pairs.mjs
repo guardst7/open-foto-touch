@@ -1,6 +1,6 @@
 import { comparePixels, sourceRect } from './comparison.mjs';
 
-const $ = id => document.getElementById(id), canvases = ['jpeg', 'libraw', 'flashraw'].map($);
+const $ = id => document.getElementById(id), canvases = ['jpeg', 'nikon', 'libraw', 'flashraw'].map($);
 const frames = new Map(), center = { x: .5, y: .5 };
 let scale = null, samples = [], running = false, cancelled = false, activeWorker, report;
 const hash = async bytes => [...new Uint8Array(await crypto.subtle.digest('SHA-256', bytes))].map(v => v.toString(16).padStart(2, '0')).join('');
@@ -47,6 +47,7 @@ function draw() {
   if (!reference) return;
   const dpr = devicePixelRatio || 1;
   for (const canvas of canvases) {
+    if (canvas.parentElement.hidden) continue;
     const rect = canvas.getBoundingClientRect(); canvas.width = Math.round(rect.width * dpr); canvas.height = Math.round(rect.height * dpr);
   }
   const first = canvases[0], fit = Math.min(first.width / reference.width, first.height / reference.height), zoom = scale ?? fit;
@@ -89,8 +90,8 @@ async function bytesFor(url, expected) {
   if (await hash(bytes) !== expected) throw Error('Source integrity mismatch.');
   return bytes;
 }
-async function jpegCanvas(bytes) {
-  const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/jpeg' }), { imageOrientation: 'from-image', colorSpaceConversion: 'default' });
+async function jpegCanvas(bytes, type = 'image/jpeg') {
+  const bitmap = await createImageBitmap(new Blob([bytes], { type }), { imageOrientation: 'from-image', colorSpaceConversion: 'default' });
   const canvas = document.createElement('canvas'); canvas.width = bitmap.width; canvas.height = bitmap.height;
   canvas.getContext('2d').drawImage(bitmap, 0, 0); bitmap.close(); return canvas;
 }
@@ -112,6 +113,16 @@ async function compare(sample, diagnostics) {
     notReproduced: ['Nikon Vivid curve/color behavior', 'Nikon Picture Control sharpness', 'Nikon noise reduction', 'Nikon Active D-Lighting'],
     exposurePolicy: '0 EV user offset; capture exposure compensation is not applied again' }, null, 2);
   const record = { id: sample.id, settings: sample.cameraSettings, geometry, reference: { width: reference.width, height: reference.height }, variants: {} };
+  if (sample.nikon) {
+    status(`${sample.id}: reading color-managed Nikon TIFF derivative…`);
+    const image = await jpegCanvas(await bytesFor('/nikon/' + sample.id, sample.nikon.sha256), 'image/png');
+    if (image.width !== reference.width || image.height !== reference.height) { image.width = 1; throw Error('Nikon export geometry differs from camera JPEG.'); }
+    frames.set('nikon', image);
+    const p = metricPixels(image);
+    record.variants['nikon-viewnx2'] = { width: image.width, height: image.height, metricWidth: p.width, metricHeight: p.height,
+      source: 'Nikon software TIFF export; not camera JPEG', profileSha256: sample.nikon.profileSha256,
+      ...comparePixels(refPixels.data, p.data) }; draw(); showMetrics(record);
+  }
   for (const engine of ['libraw', 'flashraw']) {
     const selected = $(engine === 'libraw' ? 'libTone' : 'flashTone').value;
     const alternatives = engine === 'libraw' ? ['fixed', 'auto'] : ['standard', 'linear'];
@@ -155,6 +166,7 @@ async function run(batch) {
   for (const id of ['load', 'batch', 'pair', 'libTone', 'flashTone']) $(id).disabled = true;
   $('cancel').disabled = false;
   report = { suite: 'camera-pairs', started: new Date().toISOString(), batch,
+    comparisonBasis: samples.every(s => s.nikon) ? 'camera-jpeg+nikon-export' : 'camera-jpeg',
     environment: { userAgent: navigator.userAgent, crossOriginIsolated }, packages: { librawWasm: '1.6.0', flashraw: '0.5.3' }, samples: [] };
   try {
     const chosen = batch ? samples : samples.filter(s => s.id === $('pair').value);
@@ -172,6 +184,8 @@ $('cancel').onclick = () => { cancelled = true; activeWorker?.cancel(); };
 try {
   samples = (await (await fetch('/samples')).json()).filter(s => s.jpegSha256);
   if (!samples.length) throw Error('Select a camera-pair manifest with npm run pairs first.');
+  $('nikonFigure').hidden = !samples.every(s => s.nikon);
+  if (!$('nikonFigure').hidden) document.querySelector('.views').style.setProperty('--columns', '4');
   for (const sample of samples) {
     const option = document.createElement('option'); option.value = option.textContent = sample.id; $('pair').append(option);
     const button = document.createElement('button'), image = document.createElement('img'), label = document.createElement('div');

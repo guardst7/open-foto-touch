@@ -24,6 +24,21 @@ Metrics compare 512-long-edge resamples with identical dimensions: RGB absolute/
 
 Private reports are separated by batch/single operation and isolation mode, e.g. `camera-pairs-batch-isolated.private.json`. Successful runs also save `camera-pairs-batch-isolated-complete.private.json`; an interrupted rerun cannot overwrite the last completed evidence. Later successful runs replace that completed-mode report, so archive it privately when comparing runs. Run the verify command afterward to independently rehash both RAW and JPEG originals. No reference photographs or reports belong in Git.
 
+## Optional Nikon software reference
+
+See [the Nikon rendering and SDK report](../../docs/RAW_NIKON_RENDERING.md). Export `PAIR1.TIF`, etc. from verified disposable RAW copies using Nikon software with recorded settings, TIFF 16-bit, no compression or resizing, and the embedded ICC profile retained. Keep copies/exports outside the media tree and repository. Never convert over originals.
+
+```powershell
+# Use the existing private camera-pairs state and a private export directory.
+npm run import-nikon -- $rawLabPairs "$env:LOCALAPPDATA\OpenFotoTouchRawLab\nikon-exports"
+npm run verify -- $rawLabPairs
+npm run serve -- $rawLabPairs 8778
+```
+
+Open `http://127.0.0.1:8778/camera-pairs.html`. When all selected pairs have validated Nikon imports, a fourth synchronized pane appears. The importer losslessly repacks unsigned interleaved RGB16 TIFF into RGB16 PNG with the same ICC bytes, refusing unsupported geometry/compression and conflicting existing output. Browsers color-manage the PNG; the comparison metrics still use 8-bit sRGB canvas data. The source TIFFs remain authoritative. Conversion can consume substantial memory and disk space; this is a laptop laboratory, not the mobile integration.
+
+Nikon-inclusive evidence uses `camera-pairs-nikon-batch-isolated-complete.private.json`, separate from camera-only reports. Independent verification also hashes the TIFFs and PNGs. Importing Nikon exports does not install or integrate the Nikon SDK. Its license was viewed but not accepted; keep SDK evaluation behind the review described in the report.
+
 ## Run locally
 
 Use Node 18+ and a current browser. In PowerShell:

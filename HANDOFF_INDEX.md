@@ -10,6 +10,8 @@ RAW comparison: [12-file laptop results, FlashRaw preference and remaining integ
 
 Camera fidelity: [six RAW+camera-JPEG comparisons and recorded-setting audit](docs/RAW_CAMERA_REFERENCE.md). The acceptance target is the camera's as-shot rendering. Neither generic renderer is accepted as a complete Nikon Vivid implementation.
 
+Nikon reference: [ViewNX exports, measured camera-JPEG agreement and SDK feasibility](docs/RAW_NIKON_RENDERING.md). Nikon was closer on all six captures, but still differed. The SDK agreement was inspected, not accepted; no SDK was downloaded. Production remains unchanged.
+
 | Document | Purpose |
 | --- | --- |
 | [Developer handoff](docs/DEVELOPER_HANDOFF.md) | Release status, constraints, source map, verification and priorities |

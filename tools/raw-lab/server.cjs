@@ -15,6 +15,11 @@ for (const sample of samples) for (const [file, expected] of [[sample.file, samp
   const hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
   if (hash !== expected) throw Error(`Preservation baseline mismatch: ${sample.id}`);
 }
+for (const sample of samples) if (sample.nikon) {
+  if (!inside(state, canonical(sample.nikon.file))) throw Error('Nikon display derivative escapes private state.');
+  const hash = createHash('sha256').update(fs.readFileSync(sample.nikon.file)).digest('hex');
+  if (hash !== sample.nikon.sha256) throw Error(`Nikon derivative integrity mismatch: ${sample.id}`);
+}
 const port = Number(process.argv[3] || 8773);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid port.');
 const origin = `http://127.0.0.1:${port}`;
@@ -46,7 +51,7 @@ http.createServer(async (req, res) => {
       }
       const body = JSON.parse(Buffer.concat(chunks));
       const mode = body.environment?.crossOriginIsolated ? 'isolated' : 'plain';
-      const category = body.suite === 'camera-pairs' ? `camera-pairs-${body.batch ? 'batch' : 'single'}` : 'results';
+      const category = body.suite === 'camera-pairs' ? `camera-pairs${body.comparisonBasis === 'camera-jpeg+nikon-export' ? '-nikon' : ''}-${body.batch ? 'batch' : 'single'}` : 'results';
       fs.writeFileSync(path.join(state, `${category}-${mode}.private.json`), JSON.stringify(body, null, 2));
       if (body.suite === 'camera-pairs' && body.finished && !body.error) {
         fs.writeFileSync(path.join(state, `${category}-${mode}-complete.private.json`), JSON.stringify(body, null, 2));
@@ -56,10 +61,14 @@ http.createServer(async (req, res) => {
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (url.pathname === '/samples') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify(samples.map(({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference }) => ({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference })))); return;
+      res.end(JSON.stringify(samples.map(({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference, nikon }) => ({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference,
+        ...(nikon ? { nikon: { sha256: nikon.sha256, bits: nikon.bits, software: nikon.software, profileSha256: nikon.profileSha256 } } : {}) })))); return;
     }
     let file;
-    if (url.pathname.startsWith('/jpeg/')) {
+    if (url.pathname.startsWith('/nikon/')) {
+      file = samples.find(sample => sample.id === url.pathname.slice(7))?.nikon?.file;
+      if (!file) { res.writeHead(404).end(); return; }
+    } else if (url.pathname.startsWith('/jpeg/')) {
       file = samples.find(sample => sample.id === url.pathname.slice(6))?.jpeg;
       if (!file) { res.writeHead(404).end(); return; }
     } else if (url.pathname.startsWith('/sample/')) {
@@ -76,7 +85,7 @@ http.createServer(async (req, res) => {
     }
     const stat = fs.statSync(file);
     if (!stat.isFile()) { res.writeHead(404).end(); return; }
-    res.setHeader('Content-Type', mime[path.extname(file)] || 'application/octet-stream');
+    res.setHeader('Content-Type', path.extname(file).toLowerCase() === '.png' ? 'image/png' : mime[path.extname(file)] || 'application/octet-stream');
     res.setHeader('Content-Length', stat.size);
     fs.createReadStream(file).on('error', () => res.destroy()).pipe(res);
   } catch {

@@ -61,6 +61,8 @@ The Pair 6 camera JPEG has visibly stronger blue-sky saturation than FlashRaw st
 
 ## Decision and next work
 
+Follow-up completed: [Nikon software export comparison and SDK feasibility](RAW_NIKON_RENDERING.md). Recorded-settings ViewNX exports were closer on all six references, but were not exact camera-JPEG matches. That report supersedes the proposed reference-creation step below; it does not change the generic-engine limitations established here.
+
 **FlashRaw remains the strongest decoding/prototype candidate in this limited test; neither renderer meets an exact camera-as-shot acceptance claim.** Keep both adapters available. Do not integrate a generic tone curve under a label claiming Nikon Vivid support.
 
 The next investigation should isolate the camera-rendering stage from the interchangeable sensor decoder. Establish a Nikon original-settings reference using disposable copies in Nikon software, then evaluate whether a supported camera profile/compatible processing stage can reproduce Vivid, sharpening and Auto Active D-Lighting across additional pictures. Explore Nikon's official SDK route if exact compatibility remains necessary and the browser libraries cannot supply it. Numerical setting values alone are not enough to implement those algorithms, and exact output matching is not promised.
