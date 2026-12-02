@@ -4,6 +4,8 @@ Updated: 2026-12-01
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
+RAW work: [discovery, local sensor-decode evidence and staged rollback plan](docs/RAW_DISCOVERY.md). This research does not change the production editor.
+
 | Document | Purpose |
 | --- | --- |
 | [Developer handoff](docs/DEVELOPER_HANDOFF.md) | Release status, constraints, source map, verification and priorities |
