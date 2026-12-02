@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.11 — 2026-12-01
+
+- Added double-tap and double-click to switch from Fit to 100% around the selected point, and back to Fit from a zoomed view.
+- Rejects drags, pinches, long presses and white balance sampling as zoom gestures.
+
+
 ## 0.3.10 — 2026-12-01
 
 - Added Pick white balance beside Temperature/Tint. Tap a neutral point to adjust both controls as one undoable edit; supports crop, straighten, rotation, zoom and pan.

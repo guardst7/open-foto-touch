@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.10**
+Updated: 2026-12-01 · Describes implemented version **0.3.11**
 
 ## Purpose and principles
 
@@ -97,22 +97,26 @@ Genuine RAW decoding, source-linked recipe validation, durable edit recovery, cr
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation and [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for release evidence and next milestones.
 
-## Crop and straighten (0.3.10)
+## Crop and straighten (0.3.11)
 
 One Crop & straighten button below Undo/Redo opens a temporary dialog. The dialog uses the available screen width with a bounded photo preview and controls below, keeping permanent sidebar space small. On touch screens, 24 CSS pixel corner hit areas support resizing; dragging inside moves the frame. Width/height sliders provide keyboard and alternate touch input. Aspect choices are Free, Original, Square, 4:3, 4:5 and 16:9. Straighten spans -15 to +15 degrees and automatically enlarges the image to cover empty corners. Apply records one undo step; Cancel/Escape discard the draft. Lock disables the tool. The crop tool preview shows source colors; the main preview shows the applied adjustments.
 
-## Export options (0.3.10)
+## Export options (0.3.11)
 
 Both Export JPEG buttons open the same compact dialog, adding no permanent sidebar controls. Defaults are the source filename plus _edited.jpg, quality 94%, and full cropped dimensions. Users can choose 2560, 1920 or 1280 pixels on the long edge, or a custom positive integer. The dialog displays resulting width and height, preserves aspect ratio, and never enlarges. Cancel/Escape closes without exporting; Save JPEG renders and downloads the output. Background scrolling is frozen until close. Errors remain visible and allow retry. The browser decides where downloads are stored.
 
-## Histogram and clipping warnings (0.3.10)
+## Histogram and clipping warnings (0.3.11)
 
 Image analysis is a collapsed details section under Crop & straighten, keeping its chart and controls out of the main layout until requested. The chart displays brightness (shadows left, highlights right) for the entire cropped image with current edits, regardless of viewport zoom/pan. Hold to compare updates analysis to original processing while held. Two independent, initially unchecked controls add blue overlays for pure black pixels and red overlays where any RGB channel reaches 255. These controls remain available with adjustments locked. The summary reports sampled percentages; these are rendered-image diagnostics, not RAW sensor measurements. Warnings remain active when the section is collapsed and in full-screen review until unchecked. They are not exported or stored in recipes.
 
-## Custom presets (0.3.10)
+## Custom presets (0.3.11)
 
 My presets is a collapsed panel near Tone preset. Users enter a name and Save current settings, or select a saved preset and tap Apply. Selection alone does not alter the photo. The same name field supplies Rename; Delete asks for confirmation. Apply requires a photo and unlocked adjustments, and records one Undo step. Save and management remain usable while locked. Presets include light, color, tone preset and sharpening, leaving crop/rotation specific to each photo. Up to 50 presets with unique names of 1–40 characters are stored in this browser; they do not automatically synchronize between devices. Clearing site data removes them. Save a recipe for a separate backup file.
 
-## White balance picker (0.3.10)
+## White balance picker (0.3.11)
 
 Pick white balance is a single button above Temperature. Unlock adjustments, activate the picker, then tap a known neutral gray or white area. The button becomes Cancel and the preview cursor becomes a crosshair. On phones activation scrolls the photo into view. A stationary tap applies Temperature/Tint together and exits; drags do not apply. Cancel/Escape, locking, or opening another photo exits. Samples that are too dark or clipped display a retry message. Strong casts may reach control limits and require fine-tuning. Monochrome prompts the user to choose a color tone preset. Undo restores the previous settings. The source sample is independent of clipping overlays and the edited display.
+
+## Quick detail inspection (0.3.11)
+
+Double-tap or double-click the photo in Fit view to zoom to 100% around that point; repeat from a zoomed view to return to Fit and clear pan. No permanent controls are added. Existing Fit/100%, keyboard, wheel and pinch controls remain. Blank borders do not initiate zoom. Small photos that already fit at 100% or larger show a message directing users to + for greater magnification. White balance picking owns taps while active. View changes do not enter edit history, recipes or exports.

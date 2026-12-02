@@ -4,6 +4,7 @@
   const $ = id => document.getElementById(id);
   const SETTINGS_DEFAULT = Object.freeze({ exposure: 0, brightness: 0, contrast: 0, highlights: 0, shadows: 0, pictureControl: 'Standard', temperature: 0, tint: 0, saturation: 0, sharpness: 0 });
   const HISTORY_LIMIT = 50;
+  const detailTapTracker=OpenFotoGestures.createTapTracker();
   const CONTROL_LABELS = {
     exposure: v => `${Number(v).toFixed(1)} EV`, brightness: v => String(Math.round(v)), contrast: v => String(Math.round(v)),
     highlights: v => String(Math.round(v)), shadows: v => String(Math.round(v)), temperature: v => String(Math.round(v)),
@@ -77,6 +78,7 @@
     $('redoBtn').disabled = !state.sourceImage || !state.redoStack.length;
   }
   function clearEditHistory() {
+    detailTapTracker.reset();
     setWhiteBalancePicker(false);
     state.crop = OpenFotoCrop.defaults();
     state.undoStack = [];
@@ -287,6 +289,7 @@
   }
 
   function setWhiteBalancePicker(active) {
+    detailTapTracker.reset();
     state.pickingWhiteBalance=active;state.whiteBalanceTouch=null;
     $('whiteBalancePicker').setAttribute('aria-pressed',String(active));
     $('whiteBalancePicker').textContent=active?'Cancel white balance picker':'Pick white balance';
@@ -465,7 +468,7 @@
       }
       state.currentCanvas = canvas;
       updateZoomLabel(metrics);
-      $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Use plus and minus to zoom and arrow keys to pan.`);
+      $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Double-tap or double-click to switch between 100% and Fit. Use plus and minus to zoom and arrow keys to pan.`);
       $('beforeBtn').textContent = state.showOriginal ? 'Showing original' : 'Hold to compare';
       $('beforeBtn').setAttribute('aria-pressed', String(state.showOriginal));
       $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'RAW' : 'JPEG');
@@ -485,6 +488,16 @@
     state.zoom = nextZoom;
     clampPan(metrics);
     renderPreview();
+  }
+
+  function toggleDetailZoom(event){
+    const metrics=fitMetrics();if(!metrics)return;
+    if(state.zoom>1.001){state.zoom=1;state.panX=0;state.panY=0;renderPreview();return;}
+    const rect=$('canvasShell').getBoundingClientRect(),x=event.clientX-rect.left,y=event.clientY-rect.top;
+    const scale=metrics.fitScale*state.zoom;
+    if(Math.abs(x-metrics.width/2-state.panX)>metrics.imageW*scale/2||Math.abs(y-metrics.height/2-state.panY)>metrics.imageH*scale/2)return;
+    if(metrics.fitScale>=1){showToast('Photo already fits at 100% or larger. Use + for more magnification.');return;}
+    setZoom(1/metrics.fitScale,x,y);
   }
 
   function rotateBy(degrees) {
@@ -673,7 +686,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.10', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.11', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -849,6 +862,7 @@
       else state.whiteBalanceTouch={id:event.pointerId,x:event.clientX,y:event.clientY,cancelled:false};
       return;
     }
+    detailTapTracker.down(event);
     event.preventDefault();
     previewShell.setPointerCapture(event.pointerId);
     const rect = previewShell.getBoundingClientRect();
@@ -856,13 +870,19 @@
     startGesture();
   });
   previewShell.addEventListener('pointermove', event => {
+    detailTapTracker.move(event);
     if(state.pickingWhiteBalance){const touch=state.whiteBalanceTouch;if(touch&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)>12)touch.cancelled=true;return;}
     if (!state.pointers.has(event.pointerId)) return;
     const rect = previewShell.getBoundingClientRect();
     state.pointers.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
     updateGesture();
   });
-  const endPointer = event => { state.pointers.delete(event.pointerId); startGesture(); };
+  const endPointer = event => {
+    const detailTap=event.type==='pointerup'&&!state.pickingWhiteBalance&&detailTapTracker.up(event);
+    if(event.type!=='pointerup')detailTapTracker.cancel(event);
+    state.pointers.delete(event.pointerId); startGesture();
+    if(detailTap)toggleDetailZoom(event);
+  };
   previewShell.addEventListener('pointerup', endPointer);
   previewShell.addEventListener('pointerup',event=>{
     const touch=state.whiteBalanceTouch;
