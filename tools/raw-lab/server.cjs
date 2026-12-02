@@ -9,17 +9,17 @@ const root = canonical(__dirname);
 const state = privateDirectory(process.argv[2]);
 const { mediaRoot, samples } = JSON.parse(fs.readFileSync(path.join(state, 'samples.private.json')));
 privateDirectory(state, mediaRoot);
-for (const sample of samples) {
-  if (!inside(canonical(mediaRoot), canonical(sample.file))) throw Error('Sample escapes the media root.');
+for (const sample of samples) for (const [file, expected] of [[sample.file, sample.sha256], ...(sample.jpeg ? [[sample.jpeg, sample.jpegSha256]] : [])]) {
+  if (!inside(canonical(mediaRoot), canonical(file))) throw Error('Sample escapes the media root.');
   // Independently verify disk bytes before exposing a sample to the browser.
-  const hash = createHash('sha256').update(fs.readFileSync(sample.file)).digest('hex');
-  if (hash !== sample.sha256) throw Error(`Preservation baseline mismatch: ${sample.id}`);
+  const hash = createHash('sha256').update(fs.readFileSync(file)).digest('hex');
+  if (hash !== expected) throw Error(`Preservation baseline mismatch: ${sample.id}`);
 }
 const port = Number(process.argv[3] || 8773);
 if (!Number.isInteger(port) || port < 1024 || port > 65535) throw Error('Invalid port.');
 const origin = `http://127.0.0.1:${port}`;
 const forcePlain = process.argv.includes('--plain');
-const assets = new Set(['harness.html', 'bootstrap.mjs', 'harness.mjs', 'adapters.mjs']);
+const assets = new Set(['harness.html', 'bootstrap.mjs', 'harness.mjs', 'adapters.mjs', 'camera-pairs.html', 'camera-pairs.mjs', 'compare-worker.mjs', 'comparison.mjs']);
 const mime = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/javascript', '.wasm': 'application/wasm' };
 
 http.createServer(async (req, res) => {
@@ -46,16 +46,23 @@ http.createServer(async (req, res) => {
       }
       const body = JSON.parse(Buffer.concat(chunks));
       const mode = body.environment?.crossOriginIsolated ? 'isolated' : 'plain';
-      fs.writeFileSync(path.join(state, `results-${mode}.private.json`), JSON.stringify(body, null, 2));
+      const category = body.suite === 'camera-pairs' ? `camera-pairs-${body.batch ? 'batch' : 'single'}` : 'results';
+      fs.writeFileSync(path.join(state, `${category}-${mode}.private.json`), JSON.stringify(body, null, 2));
+      if (body.suite === 'camera-pairs' && body.finished && !body.error) {
+        fs.writeFileSync(path.join(state, `${category}-${mode}-complete.private.json`), JSON.stringify(body, null, 2));
+      }
       res.end('Saved locally.'); return;
     }
     if (req.method !== 'GET') { res.writeHead(405).end(); return; }
     if (url.pathname === '/samples') {
       res.setHeader('Content-Type', 'application/json');
-      res.end(JSON.stringify(samples.map(({ id, model, iso, orientation, bytes, kind, sha256 }) => ({ id, model, iso, orientation, bytes, kind, sha256 })))); return;
+      res.end(JSON.stringify(samples.map(({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference }) => ({ id, model, iso, orientation, bytes, kind, sha256, jpegSha256, cameraSettings, reference })))); return;
     }
     let file;
-    if (url.pathname.startsWith('/sample/')) {
+    if (url.pathname.startsWith('/jpeg/')) {
+      file = samples.find(sample => sample.id === url.pathname.slice(6))?.jpeg;
+      if (!file) { res.writeHead(404).end(); return; }
+    } else if (url.pathname.startsWith('/sample/')) {
       file = samples.find(sample => sample.id === url.pathname.slice(8))?.file;
       if (!file) { res.writeHead(404).end(); return; }
     } else {
@@ -63,6 +70,9 @@ http.createServer(async (req, res) => {
       if (!assets.has(name) && !name.startsWith('node_modules/')) { res.writeHead(404).end(); return; }
       file = canonical(path.join(root, name));
       if (!inside(root, file)) { res.writeHead(403).end(); return; }
+      if (!assets.has(name) && !inside(canonical(path.join(root, 'node_modules')), file)) {
+        res.writeHead(403).end(); return;
+      }
     }
     const stat = fs.statSync(file);
     if (!stat.isFile()) { res.writeHead(404).end(); return; }

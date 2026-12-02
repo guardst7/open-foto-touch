@@ -33,13 +33,13 @@ export const adapters = {
             white: m?.color_data?.maximum, whiteBalance: m?.color_data?.cam_mul } };
       } finally { raw.dispose(); }
     },
-    async render(bytes, { exposure = 0, unitWB = false, full = false, bits = 8 } = {}) {
+    async render(bytes, { exposure = 0, unitWB = false, full = false, bits = 8, cropBox, autoBright = false } = {}) {
       const raw = new LibRaw();
       try {
         await deadline(raw.open(bytes.slice(), {
-          useCameraWb: !unitWB, useAutoWb: false, noAutoBright: true,
+          useCameraWb: !unitWB, useAutoWb: false, noAutoBright: !autoBright,
           halfSize: !full, outputBps: bits, outputColor: 1, userQual: 3, userFlip: -1,
-          expCorrec: exposure !== 0, expShift: 2 ** exposure,
+          expCorrec: exposure !== 0, expShift: 2 ** exposure, ...(cropBox ? { cropbox: cropBox } : {}),
           ...(unitWB ? { userMul: [1, 1, 1, 1] } : {})
         }));
         const f = await deadline(raw.imageData());

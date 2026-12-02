@@ -4,9 +4,11 @@
   "type": "module",
   "scripts": {
     "select": "node select-samples.mjs",
+    "pairs": "node select-pairs.mjs",
+    "test": "node --test lab.test.mjs",
     "serve": "node server.cjs",
     "verify": "node verify-samples.mjs",
-    "check": "node --check server.cjs && node --check select-samples.mjs && node --check verify-samples.mjs && node --check harness.mjs && node --check adapters.mjs"
+    "check": "node --check server.cjs && node --check select-samples.mjs && node --check select-pairs.mjs && node --check pair-metadata.mjs && node --check verify-samples.mjs && node --check harness.mjs && node --check adapters.mjs && node --check camera-pairs.mjs && node --check compare-worker.mjs && node --check comparison.mjs"
   },
   "dependencies": {
     "flashraw": "0.5.3",

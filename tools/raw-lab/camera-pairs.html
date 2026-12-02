@@ -1,0 +1,25 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Foto Touch — Camera JPEG comparison</title>
+<style>
+*{box-sizing:border-box}body{margin:18px;background:#151a1f;color:#e6edf2;font:15px system-ui}button,select{padding:9px;margin:4px;background:#28343e;color:inherit;border:1px solid #61717c;border-radius:5px}button:disabled{opacity:.45}h1{font-size:23px}p{max-width:1100px}.toolbar{display:flex;gap:6px;align-items:center;flex-wrap:wrap;position:sticky;top:0;background:#151a1f;z-index:1}.views{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}figure{margin:0}canvas{display:block;width:100%;height:52vh;background:#080b0e;touch-action:none;cursor:grab}figcaption{padding:8px 2px}pre{white-space:pre-wrap;font-size:12px}.warning{color:#ffd38b}table{border-collapse:collapse;font-size:13px}td,th{padding:6px 12px;border-bottom:1px solid #53616b;text-align:right}td:first-child,th:first-child{text-align:left}#gallery{display:flex;flex-wrap:wrap;gap:8px}#gallery button{width:160px;text-align:left}#gallery img{width:140px;height:94px;object-fit:contain}label{white-space:nowrap}@media(max-width:650px){.views{grid-template-columns:1fr}canvas{height:35vh}body{margin:10px}}
+</style></head><body>
+<h1>Camera JPEG comparison</h1>
+<p>Camera JPEG reference alongside sensor-derived renders. These generic pipelines apply recorded white balance; Nikon Vivid, sharpening and noise-reduction matching remain unverified. No per-photo tuning is applied.</p>
+<div class="toolbar">
+<label>Pair <select id="pair" disabled aria-label="Reference pair"></select></label>
+<button id="load" disabled>Load comparison</button><button id="batch" disabled>Test selected pairs</button><button id="cancel" disabled>Cancel</button>
+<button id="fit">Fit</button><button id="actual">100%</button><button id="zoomOut" aria-label="Zoom out">−</button><button id="zoomIn" aria-label="Zoom in">+</button><span id="zoom">Fit</span>
+</div>
+<details><summary>Global diagnostic settings</summary>
+<label>LibRaw <select id="libTone"><option value="fixed">Fixed brightness</option><option value="auto">Auto brightness</option></select></label>
+<label>FlashRaw <select id="flashTone"><option value="standard">Standard tone</option><option value="linear">Linear tone</option></select></label>
+<p>These are generic processing alternatives, not Nikon Picture Controls. The batch evaluates all four alternatives using the same policy on every pair.</p></details>
+<p id="status" role="status">Loading libraries…</p><div class="views">
+<figure><canvas id="jpeg" aria-label="Camera JPEG image"></canvas><figcaption>Camera JPEG reference</figcaption></figure>
+<figure><canvas id="libraw" aria-label="LibRaw image"></canvas><figcaption id="libLabel">LibRaw — generic pipeline</figcaption></figure>
+<figure><canvas id="flashraw" aria-label="FlashRaw image"></canvas><figcaption id="flashLabel">FlashRaw — generic pipeline</figcaption></figure></div>
+<p>Wheel or +/− to zoom; drag any pane to pan all three. 100% uses one image pixel per physical screen pixel. Click a reference thumbnail to select a pair, then Load comparison.</p>
+<div id="metrics"></div><details open><summary>Recorded camera settings and processing gaps</summary><pre id="settings"></pre></details>
+<h2>Selected references</h2><div id="gallery"></div>
+<script type="module" src="camera-pairs.mjs"></script></body></html>

@@ -2,6 +2,28 @@
 
 This tooling compares **libraw-wasm 1.6.0** and **flashraw 0.5.3**. It has its own pinned dependencies and is excluded from the production build. Nothing imports it from the editor. See [the measured comparison](../../docs/RAW_COMPARISON.md).
 
+## Camera JPEG reference comparison
+
+The acceptance target is the camera's recorded as-shot appearance. A preferred or brighter generic rendering is not sufficient. See [the camera JPEG results and settings audit](../../docs/RAW_CAMERA_REFERENCE.md).
+
+```powershell
+Set-Location C:\Repos\open-foto-touch\tools\raw-lab
+$rawLabPairs = "$env:LOCALAPPDATA\OpenFotoTouchRawLab\camera-pairs-01"
+npm run pairs -- C:\Media\CameraOriginals $rawLabPairs 6
+npm run verify -- $rawLabPairs
+npm run serve -- $rawLabPairs 8776
+```
+
+Use your actual camera-original collection in place of the example path. Open `http://127.0.0.1:8776/camera-pairs.html`. **Test selected pairs** develops six pairs under four fixed global alternatives: LibRaw fixed/auto brightness and FlashRaw standard/linear tone. No per-image color/exposure fitting is performed. **Load comparison** renders the selected pair using the global dropdown choices. Synchronized Fit/100%/+/-/wheel zoom and pointer dragging operate on three full-resolution panes; 100% maps source pixels to physical display pixels. Each decoder job runs in a terminable outer worker. Cancel stops an active worker and returns control; partial reports are marked as incomplete. The default view displays LibRaw fixed brightness and FlashRaw standard tone. Changing reference selection requires Load comparison.
+
+The selector recursively matches same-stem NEF/JPEGs, then checks camera, capture time, exposure, aperture, ISO, focal length, Picture Control agreement, firmware-style Software fields, editing markers and sRGB JPEG metadata. Ambiguous, missing, inconsistent or flagged references are excluded. These are conservative eligibility checks on a **user-designated original collection**, not forensic proof that editing never occurred. Re-encoded JPEGs can preserve metadata. The selector currently inspects Nikon type-2 MakerNotes and version-0100 Picture Control data; unsupported versions are reported, never interpreted with that layout.
+
+Samples are evenly spaced through sorted eligible paths, not chosen to optimize a decoder's score. Review the reference thumbnails for coverage; one event cannot establish performance across lighting, camera settings, lenses or ISO values. Default crop coordinates come from RAW decoded-frame metadata and are passed explicitly to LibRaw before rotation. Both renders must have the camera JPEG's oriented dimensions; a mismatch is refused rather than stretched. JPEG decoding uses browser orientation/color conversion; both sensor paths output sRGB. Lens distortion/subpixel differences are not registered away.
+
+Metrics compare 512-long-edge resamples with identical dimensions: RGB absolute/RMS difference, signed encoded-luma difference, reference-defined bright/dark regions, and the fraction of pixels with any RGB channel at least 254. These are mismatch diagnostics, not Delta E, radiometric exposure measurements, sensor clipping, proof of sharpness or a perceptual quality ranking. Full-resolution visual inspection remains essential.
+
+Private reports are separated by batch/single operation and isolation mode, e.g. `camera-pairs-batch-isolated.private.json`. Successful runs also save `camera-pairs-batch-isolated-complete.private.json`; an interrupted rerun cannot overwrite the last completed evidence. Later successful runs replace that completed-mode report, so archive it privately when comparing runs. Run the verify command afterward to independently rehash both RAW and JPEG originals. No reference photographs or reports belong in Git.
+
 ## Run locally
 
 Use Node 18+ and a current browser. In PowerShell:

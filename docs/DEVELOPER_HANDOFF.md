@@ -4,6 +4,8 @@ Updated: 2026-12-02 · Current application version: **0.3.12**
 
 ## Current state
 
+Camera fidelity update: [the paired-reference results](RAW_CAMERA_REFERENCE.md) use six original RAW+JPEG captures from the user-designated collection. FlashRaw standard has lower average mismatch, but Vivid, sharpening, NR and Active D-Lighting compatibility remain unimplemented/unverified. Do not equate preferred brightness or successful decoding with camera-as-shot fidelity. The lab now provides aligned full-resolution reference panes and worker cancellation; production remains unchanged.
+
 RAW research update: [12-file LibRaw/FlashRaw comparison](RAW_COMPARISON.md) and [isolated harness instructions](../tools/raw-lab/README.md). FlashRaw is the leading candidate based on successful sensor agreement, observed performance and the user's preferred starting render. Production remains unchanged. Preserve the separate decoder adapter and the annotated local rollback tag `raw-lab-baseline-0.3.12`; keep all private sample/report files outside Git.
 
 **Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.12 adds Undo/Redo, press-and-hold original comparison and a Lock checkbox for adjustment controls, alongside brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**

@@ -8,6 +8,8 @@ RAW work: [discovery, local sensor-decode evidence and staged rollback plan](doc
 
 RAW comparison: [12-file laptop results, FlashRaw preference and remaining integration gates](docs/RAW_COMPARISON.md), with a reproducible [isolated decoder harness](tools/raw-lab/README.md). Both engines matched every tested sensor sample; FlashRaw leads for the next opt-in prototype. No decoder is integrated or deployed yet.
 
+Camera fidelity: [six RAW+camera-JPEG comparisons and recorded-setting audit](docs/RAW_CAMERA_REFERENCE.md). The acceptance target is the camera's as-shot rendering. Neither generic renderer is accepted as a complete Nikon Vivid implementation.
+
 | Document | Purpose |
 | --- | --- |
 | [Developer handoff](docs/DEVELOPER_HANDOFF.md) | Release status, constraints, source map, verification and priorities |

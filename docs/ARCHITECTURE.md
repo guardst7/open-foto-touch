@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.12**
+Updated: 2026-12-02 · Describes implemented version **0.3.12**, with planned RAW stage boundaries
 
 ## System boundary
 
@@ -24,6 +24,8 @@ flowchart LR
 ```
 
 ## Component responsibilities
+
+Planned RAW extension (laboratory only): keep `sensor decoder → camera rendering → user edits → export` as explicit stages. The decoder adapter remains replaceable; camera Picture Control/tone/sharpening interpretation must not be embedded in unrelated UI code. Version as-shot development state separately from user offsets and retain the ability to regenerate from original sensor bytes. Treat the original camera JPEG as a separately identified reference, never as proof that sensor rendering matched. The [paired-reference laboratory](../tools/raw-lab/README.md) runs outside the production build and now owns its decoding jobs in terminable workers. See [remaining fidelity gaps](RAW_CAMERA_REFERENCE.md).
 
 | Component | Responsibility |
 | --- | --- |

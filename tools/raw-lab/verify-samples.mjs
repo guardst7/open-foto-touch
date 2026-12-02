@@ -8,8 +8,10 @@ const manifest = JSON.parse(await fs.readFile(path.join(state, 'samples.private.
 const samples = manifest.samples;
 const checks = [];
 for (const sample of samples) {
-  const bytes = await fs.readFile(sample.file);
-  checks.push({ id: sample.id, unchanged: sample.sha256 === createHash('sha256').update(bytes).digest('hex') });
+  for (const [kind, file, expected] of [['RAW', sample.file, sample.sha256], ...(sample.jpeg ? [['JPEG', sample.jpeg, sample.jpegSha256]] : [])]) {
+    const bytes = await fs.readFile(file);
+    checks.push({ id: sample.id, kind, unchanged: expected === createHash('sha256').update(bytes).digest('hex') });
+  }
 }
 console.log(JSON.stringify(checks, null, 2));
 if (checks.some(check => !check.unchanged)) process.exitCode = 1;

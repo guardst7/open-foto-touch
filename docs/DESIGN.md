@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.12**
+Updated: 2026-12-02 · Describes implemented version **0.3.12**, with planned RAW baseline notes
 
 ## Purpose and principles
 
@@ -16,6 +16,8 @@ The original specialist use case is a Nikon D5100 workflow. Genuine RAW developm
 - Let users finish and save edits before applying an app update.
 
 ## Primary flows
+
+Planned RAW baseline (not implemented in the production UI): reproduce the camera's recorded as-shot appearance and compare it with an original camera JPEG. Preserve camera processing settings separately from subsequent user adjustment offsets. Reset must restore the as-shot baseline, not an arbitrary generic decoder rendering. Display recorded camera settings without pretending unsupported controls have been applied. A camera JPEG reference view must remain distinct from sensor-derived development. Keep comparison controls compact and reuse the existing inspection workspace. See [the isolated fidelity results](RAW_CAMERA_REFERENCE.md).
 
 | Flow | Implemented behavior |
 | --- | --- |

@@ -4,6 +4,8 @@ Date: 2026-12-02. Status: completed isolated laptop experiment; **no production 
 
 ## Decision supported by the evidence
 
+**Updated acceptance criterion:** the user subsequently specified matching the original camera JPEG using recorded as-shot settings. [The camera-reference experiment](RAW_CAMERA_REFERENCE.md) supersedes visual preference alone as the selection gate. FlashRaw standard is closer overall in that six-pair test, but neither engine has demonstrated complete Nikon processing fidelity.
+
 **FlashRaw is the leading candidate for the next opt-in prototype.** The user preferred its brighter, more pleasing starting render. It also decoded the selected files successfully and had lower measured half-size rendering times in this harness. Keep LibRaw behind the interchangeable adapter as a comparison implementation. This is not a claim that FlashRaw has universally better image quality, camera coverage or maintenance.
 
 The harness lives in [tools/raw-lab](../tools/raw-lab/README.md), with its own package.json and lockfile. Installed versions are **flashraw 0.5.3** and **libraw-wasm 1.6.0**. No production dependencies, UI, recipes, service-worker inventory or application version changed. The production build release remains `b1384f5bdeef4beede3e` (0.3.12).
