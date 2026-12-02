@@ -1,5 +1,9 @@
 # Changelog
 
+## Crop edge resizing fix — 2026-12-01
+
+- Added draggable handles on all four crop edges, larger touch targets, and aspect-preserving edge resizing. Previously only corners resized; dragging an edge could attempt to move a full-size frame.
+
 ## Crop touch fix — 2026-12-01
 
 - Freeze background page scrolling while the crop dialog is open, contain scrolling within the dialog, and restore the previous page position on close. Touch gestures over the crop preview stay with the frame.

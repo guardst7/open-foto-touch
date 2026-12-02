@@ -28,12 +28,34 @@
     ctx.drawImage(image,-image.width/2,-image.height/2);
     ctx.restore();
   }
-  root.OpenFotoCrop = { defaults, normalize, geometry, draw };
+  function hitFrame(c,p,width,height) {
+    const nearX=24/width, nearY=24/height;
+    const horizontal=p.y>=c.y-nearY&&p.y<=c.y+c.h+nearY;
+    const vertical=p.x>=c.x-nearX&&p.x<=c.x+c.w+nearX;
+    const left=horizontal&&Math.abs(p.x-c.x)<=nearX, right=horizontal&&Math.abs(p.x-c.x-c.w)<=nearX;
+    const top=vertical&&Math.abs(p.y-c.y)<=nearY, bottom=vertical&&Math.abs(p.y-c.y-c.h)<=nearY;
+    return { x:left&&(!right||Math.abs(p.x-c.x)<Math.abs(p.x-c.x-c.w))?-1:right?1:0,
+      y:top&&(!bottom||Math.abs(p.y-c.y)<Math.abs(p.y-c.y-c.h))?-1:bottom?1:0 };
+  }
+  function resizeFrame(c,edge,dx,dy,aspect) {
+    let w=c.w,h=c.h;
+    if(edge.x) w=Math.max(.05,Math.min(edge.x<0?c.x+c.w:1-c.x,c.w+edge.x*dx));
+    if(edge.y) h=Math.max(.05,Math.min(edge.y<0?c.y+c.h:1-c.y,c.h+edge.y*dy));
+    if(aspect) {
+      if(edge.x) h=w/aspect; else w=h*aspect;
+      const maxW=edge.x<0?c.x+c.w:edge.x>0?1-c.x:2*Math.min(c.x+c.w/2,1-c.x-c.w/2);
+      const maxH=edge.y<0?c.y+c.h:edge.y>0?1-c.y:2*Math.min(c.y+c.h/2,1-c.y-c.h/2);
+      const scale=Math.min(1,maxW/w,maxH/h); w*=scale;h*=scale;
+    }
+    return normalize({...c,w,h,x:edge.x<0?c.x+c.w-w:edge.x>0?c.x:c.x+(c.w-w)/2,
+      y:edge.y<0?c.y+c.h-h:edge.y>0?c.y:c.y+(c.h-h)/2});
+  }
+  root.OpenFotoCrop = { defaults, normalize, geometry, draw, hitFrame, resizeFrame };
   root.OpenFotoCrop.open = function(image,rotation,current,onApply) {
     const dialog = document.createElement('dialog');
     dialog.className = 'crop-dialog';
     dialog.setAttribute('aria-label','Crop and straighten');
-    dialog.innerHTML = `<h2>Crop &amp; straighten</h2><p>Drag a corner to resize the frame. Drag inside it to move it. Sliders also resize the crop.</p>
+    dialog.innerHTML = `<h2>Crop &amp; straighten</h2><p>Drag an edge or corner to resize the frame. Drag inside it to move it. Sliders also resize the crop.</p>
       <div class="crop-preview"><canvas aria-label="Crop preview"></canvas></div>
       <div class="crop-controls"><label>Aspect ratio <select><option value="0">Free</option><option value="original">Original</option><option value="1">Square</option><option value="1.333333333">4:3</option><option value="0.8">4:5</option><option value="1.777777778">16:9</option></select></label>
       <label>Straighten <output>0°</output><input type="range" min="-15" max="15" step="0.1" aria-label="Straighten angle"></label>
@@ -63,6 +85,8 @@
       ctx.fillStyle='#0009'; ctx.beginPath();ctx.rect(0,0,canvas.width,canvas.height);ctx.rect(x,y,w,h);ctx.fill('evenodd');
       ctx.strokeStyle='white';ctx.lineWidth=2;ctx.strokeRect(x,y,w,h);
       ctx.fillStyle='white';for(const px of [x,x+w])for(const py of [y,y+h])ctx.fillRect(px-6,py-6,12,12);
+      ctx.fillRect(x+w/2-12,y-4,24,8);ctx.fillRect(x+w/2-12,y+h-4,24,8);
+      ctx.fillRect(x-4,y+h/2-12,8,24);ctx.fillRect(x+w-4,y+h/2-12,8,24);
       ctx.lineWidth=1;ctx.beginPath();
       for(let i=1;i<3;i++){ctx.moveTo(x+w*i/3,y);ctx.lineTo(x+w*i/3,y+h);ctx.moveTo(x,y+h*i/3);ctx.lineTo(x+w,y+h*i/3);}ctx.stroke();
       inputs[0].value=draft.angle; inputs[1].value=Math.round(draft.w*100);inputs[2].value=Math.round(draft.h*100);
@@ -70,22 +94,22 @@
     }
     function point(event) {const r=canvas.getBoundingClientRect(); return {x:Math.max(0,Math.min(1,(event.clientX-r.left)/r.width)),y:Math.max(0,Math.min(1,(event.clientY-r.top)/r.height))};}
     canvas.addEventListener('pointerdown',event=>{
-      if(gesture) return; const p=point(event);
+      if(gesture || (event.pointerType==='mouse' && event.button!==0)) return;
+      event.preventDefault(); const p=point(event);
       const rect=canvas.getBoundingClientRect();
-      const cornerX=Math.abs(p.x-draft.x)<24/rect.width ? draft.x : Math.abs(p.x-draft.x-draft.w)<24/rect.width ? draft.x+draft.w : null;
-      const cornerY=Math.abs(p.y-draft.y)<24/rect.height ? draft.y : Math.abs(p.y-draft.y-draft.h)<24/rect.height ? draft.y+draft.h : null;
-      const corner=cornerX!==null&&cornerY!==null;
-      gesture={...p,c:{...draft},move:!corner&&p.x>draft.x&&p.x<draft.x+draft.w&&p.y>draft.y&&p.y<draft.y+draft.h};
-      if(corner){gesture.x=cornerX===draft.x?draft.x+draft.w:draft.x;gesture.y=cornerY===draft.y?draft.y+draft.h:draft.y;}
+      const edge=hitFrame(draft,p,rect.width,rect.height);
+      gesture={...p,id:event.pointerId,c:{...draft},edge,move:!edge.x&&!edge.y&&p.x>draft.x&&p.x<draft.x+draft.w&&p.y>draft.y&&p.y<draft.y+draft.h};
       canvas.setPointerCapture(event.pointerId);
     });
     canvas.addEventListener('pointermove',event=>{
-      if(!gesture) return; const p=point(event),g=gesture;
+      if(!gesture || gesture.id!==event.pointerId) return;
+      event.preventDefault(); const p=point(event),g=gesture;
       if(g.move) draft={...draft,x:Math.max(0,Math.min(1-draft.w,g.c.x+p.x-g.x)),y:Math.max(0,Math.min(1-draft.h,g.c.y+p.y-g.y))};
+      else if(g.edge.x||g.edge.y) draft=resizeFrame(g.c,g.edge,p.x-g.x,p.y-g.y,ratio()?ratio()*base.height/base.width:0);
       else draft=constrain({...draft,x:Math.min(g.x,p.x),y:Math.min(g.y,p.y),w:Math.max(.05,Math.abs(p.x-g.x)),h:Math.max(.05,Math.abs(p.y-g.y))});
       paint();
     });
-    ['pointerup','pointercancel','lostpointercapture'].forEach(name=>canvas.addEventListener(name,()=>{gesture=null;}));
+    ['pointerup','pointercancel','lostpointercapture'].forEach(name=>canvas.addEventListener(name,event=>{if(gesture?.id===event.pointerId)gesture=null;}));
     select.addEventListener('change',()=>{draft=constrain(draft);paint();});
     inputs[0].addEventListener('input',()=>{draft.angle=Number(inputs[0].value);paint();});
     inputs[1].addEventListener('input',()=>{draft=constrain({...draft,w:Number(inputs[1].value)/100});paint();});

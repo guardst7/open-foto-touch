@@ -1,6 +1,27 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const crop = require('../crop.js');
+test('touching the middle of any full-frame edge selects resizing',()=>{
+  const c=crop.defaults();
+  for(const [p,edge] of [[{x:0,y:.5},{x:-1,y:0}],[{x:1,y:.5},{x:1,y:0}],[{x:.5,y:0},{x:0,y:-1}],[{x:.5,y:1},{x:0,y:1}]]) {
+    assert.deepEqual(crop.hitFrame(c,p,360,240),edge);
+  }
+  assert.deepEqual(crop.hitFrame(c,{x:.5,y:.5},360,240),{x:0,y:0});
+});
+test('edge drag resizes while preserving the opposite edge',()=>{
+  const c=crop.defaults();
+  const left=crop.resizeFrame(c,{x:-1,y:0},.2,0,0);
+  assert.ok(Math.abs(left.x-.2)<1e-12);
+  assert.equal(left.w,.8);assert.equal(left.x+left.w,1);
+  const bottom=crop.resizeFrame(c,{x:0,y:1},0,-.25,0);
+  assert.equal(bottom.h,.75);assert.equal(bottom.y,0);
+});
+test('locked aspect ratio survives edge dragging within image bounds',()=>{
+  const c={x:.2,y:.2,w:.6,h:.6,angle:0};
+  const resized=crop.resizeFrame(c,{x:1,y:0},.8,0,1);
+  assert.ok(Math.abs(resized.w/resized.h-1)<1e-12);
+  assert.ok(resized.x+resized.w<=1&&resized.y+resized.h<=1);
+});
 test('crop dimensions follow rotation and normalized frame',()=>{
   const g=crop.geometry({width:4000,height:3000},90,{x:.1,y:.2,w:.5,h:.6});
   assert.equal(g.outputW,1500);assert.equal(g.outputH,2400);
