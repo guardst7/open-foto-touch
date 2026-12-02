@@ -5,7 +5,7 @@ param(
 
 $ErrorActionPreference = 'Stop'
 $productName = 'Open Foto Touch'
-$productVersion = '0.3.11'
+$productVersion = '0.3.12'
 $programsRoot = Join-Path $env:LOCALAPPDATA 'Programs'
 $installDir = Join-Path $programsRoot $productName
 $stagingDir = Join-Path $programsRoot ($productName + '.staging')
@@ -26,8 +26,8 @@ $legacyUninstallKeys = @(
 )
 
 $source = Split-Path -Parent $MyInvocation.MyCommand.Path
-$payloadItems = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'app.js', 'pwa.js', 'pwa.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'README.md', 'uninstall.ps1', 'version.txt', 'assets')
-$requiredItems = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'app.js', 'uninstall.ps1', 'version.txt', 'assets\open-foto-touch.svg', 'assets\open-foto-touch.ico')
+$payloadItems = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'shortcuts.js', 'app.js', 'pwa.js', 'pwa.css', 'manifest.webmanifest', 'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'README.md', 'uninstall.ps1', 'version.txt', 'assets')
+$requiredItems = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'shortcuts.js', 'app.js', 'uninstall.ps1', 'version.txt', 'assets\open-foto-touch.svg', 'assets\open-foto-touch.ico')
 foreach ($name in $requiredItems) {
     $candidate = Join-Path $source $name
     if (-not (Test-Path -LiteralPath $candidate)) {
@@ -158,7 +158,7 @@ foreach ($entry in $registryValues.GetEnumerator()) {
 
 # After the new installation succeeds, remove only known files from older install folders.
 # Unexpected files are preserved so this migration cannot silently discard unrelated data.
-$legacyManagedFiles = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'app.js', 'README.md', 'uninstall.ps1', 'version.txt')
+$legacyManagedFiles = @('index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'shortcuts.js', 'app.js', 'README.md', 'uninstall.ps1', 'version.txt')
 foreach ($legacyDir in $legacyInstallDirsFound) {
     foreach ($name in $legacyManagedFiles) {
         $legacyFile = Join-Path $legacyDir $name

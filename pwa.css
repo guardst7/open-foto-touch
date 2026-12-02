@@ -1,4 +1,9 @@
 [hidden] { display: none !important; }
+.shortcut-help { border:0; background:transparent; color:#96a4ae; font:inherit; text-decoration:underline; cursor:pointer; padding:4px 8px; }
+.shortcut-dialog dl { margin:12px 0; }
+.shortcut-dialog { max-height:90dvh; overflow:auto; overscroll-behavior:contain; }
+.shortcut-dialog dt { color:#f0c98e; font-weight:600; margin-top:10px; }
+.shortcut-dialog dd { margin-left:0; }
 #whiteBalancePicker { min-height:44px; margin-top:8px; }
 #canvasShell.picking-white-balance,#canvasShell.picking-white-balance:active { cursor:crosshair; }
 #whiteBalancePicker[aria-pressed=true] { border-color:#e1ad62; color:#f0c98e; }

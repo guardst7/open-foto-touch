@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.12 — 2026-12-01
+
+- Added keyboard shortcuts for Undo/Redo, hold-to-compare, rotation, full screen and zoom, with a compact Shortcuts reference in the footer.
+- Shortcuts defer to editable fields and dialogs, and preserve browser modifier commands.
+
+
 ## 0.3.11 — 2026-12-01
 
 - Added double-tap and double-click to switch from Fit to 100% around the selected point, and back to Fit from a zoomed view.

@@ -686,7 +686,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.11', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.12', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -828,6 +828,41 @@
     if (event.key === ' ' || event.key === 'Enter') { event.preventDefault(); showEditedAgain(); }
   });
   comparisonButton.addEventListener('blur', showEditedAgain);
+  let keyboardComparison=false;
+  const shortcutDialog=document.createElement('dialog');
+  shortcutDialog.className='install-dialog shortcut-dialog';
+  shortcutDialog.setAttribute('aria-labelledby','shortcutsTitle');
+  shortcutDialog.innerHTML=`<h2 id="shortcutsTitle">Keyboard shortcuts</h2><dl>
+    <dt>Ctrl/Cmd + Z</dt><dd>Undo</dd><dt>Ctrl/Cmd + Shift + Z · Ctrl + Y</dt><dd>Redo</dd>
+    <dt>Hold B</dt><dd>Compare with original; release to return</dd>
+    <dt>R · Shift + R</dt><dd>Rotate right · Rotate left</dd><dt>F</dt><dd>Toggle full screen</dd>
+    <dt>+ / −</dt><dd>Zoom in / out</dd><dt>0 · 1</dt><dd>Fit · 100%</dd>
+    <dt>Arrow keys</dt><dd>Pan when zoomed and the photo has focus</dd><dt>?</dt><dd>Show this reference</dd></dl>
+    <p>Shortcuts pause in input fields and dialogs. Escape closes dialogs or cancels the white balance picker.</p><button class="btn" type="button">Close</button>`;
+  $('appRoot').append(shortcutDialog);
+  shortcutDialog.querySelector('button').addEventListener('click',()=>shortcutDialog.close());
+  const shortcutsButton=document.createElement('button');
+  shortcutsButton.className='shortcut-help';shortcutsButton.type='button';shortcutsButton.textContent='Shortcuts';
+  document.querySelector('.footer').append(shortcutsButton);
+  function releaseKeyboardComparison(){if(keyboardComparison){keyboardComparison=false;showEditedAgain();}}
+  function showShortcutHelp(){releaseKeyboardComparison();if(!shortcutDialog.open)shortcutDialog.showModal();}
+  shortcutsButton.addEventListener('click',showShortcutHelp);
+  const shortcutButtons={undo:'undoBtn',redo:'redoBtn',rotateLeft:'rotateLeftBtn',rotateRight:'rotateRightBtn',fullscreen:'fullscreenBtn',zoomIn:'zoomInBtn',zoomOut:'zoomOutBtn',fit:'zoomFitBtn',actual:'zoom100Btn'};
+  window.addEventListener('keydown',event=>{
+    if(event.defaultPrevented||event.isComposing||document.querySelector('dialog[open]'))return;
+    const target=event.target;
+    if(target instanceof Element&&(target.closest('input,textarea,select,[role="textbox"]')||target.isContentEditable))return;
+    const action=OpenFotoShortcuts.action(event);if(!action)return;
+    if(action==='help'){event.preventDefault();if(!event.repeat)showShortcutHelp();return;}
+    if(!state.sourceImage||state.pickingWhiteBalance)return;
+    event.preventDefault();
+    if(action==='compare'){if(!event.repeat){keyboardComparison=true;showOriginalWhileHeld();}return;}
+    if(event.repeat)return;
+    const button=$(shortcutButtons[action]);if(button&&!button.disabled)button.click();
+  });
+  window.addEventListener('keyup',event=>{if(event.key.toLowerCase()==='b')releaseKeyboardComparison();});
+  window.addEventListener('blur',releaseKeyboardComparison);
+  document.addEventListener('visibilitychange',()=>{if(document.hidden)releaseKeyboardComparison();});
   $('zoomOutBtn').addEventListener('click', () => setZoom(state.zoom / 1.25));
   $('zoomInBtn').addEventListener('click', () => setZoom(state.zoom * 1.25));
   $('zoomFitBtn').addEventListener('click', () => { state.zoom = 1; state.panX = 0; state.panY = 0; renderPreview(); });
@@ -898,6 +933,7 @@
     setZoom(state.zoom * (event.deltaY < 0 ? 1.15 : 1 / 1.15), event.clientX - rect.left, event.clientY - rect.top);
   }, { passive: false });
   previewShell.addEventListener('keydown', event => {
+    if(event.ctrlKey||event.metaKey||event.altKey||event.isComposing)return;
     if (!state.sourceImage) return;
     if (event.key === '+' || event.key === '=') { event.preventDefault(); setZoom(state.zoom * 1.25); }
     else if (event.key === '-') { event.preventDefault(); setZoom(state.zoom / 1.25); }
