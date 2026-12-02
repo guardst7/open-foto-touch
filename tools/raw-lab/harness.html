@@ -1,0 +1,12 @@
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Open Foto Touch RAW comparison laboratory</title>
+<style>
+body{font:15px system-ui;background:#151a1f;color:#e6edf2;margin:24px}button{padding:12px;margin:6px}pre{white-space:pre-wrap}
+canvas{width:100%;height:auto;max-height:380px;object-fit:contain}article{border-top:1px solid #777;padding:12px}.pair{display:flex;gap:16px;flex-wrap:wrap}figure{flex:1 1 250px;margin:0}a{color:#93cfff}
+</style></head><body>
+<h1>RAW comparison laboratory</h1><p>Local read-only samples. LibRaw-WASM 1.6.0 vs FlashRaw 0.5.3. Results stay on this computer.</p>
+<p>This is an isolated experiment. It does not change the photo editor. Brightness, color and crop defaults differ between engines.</p>
+<button id="run" disabled>Run comparison</button><button id="stop" disabled>Stop after current sample</button>
+<pre id="status">Loading libraries…</pre><div id="gallery"></div>
+<script type="module" src="bootstrap.mjs"></script></body></html>

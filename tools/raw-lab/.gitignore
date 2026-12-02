@@ -1,0 +1,13 @@
+# Private manifests, reports, thumbnails and sample files never belong in Git.
+*.private.json
+*.nef
+*.NEF
+*.arw
+*.ARW
+*.dng
+*.DNG
+*.jpg
+*.JPG
+*.png
+*.tif
+*.tiff

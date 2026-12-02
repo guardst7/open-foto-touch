@@ -2,6 +2,8 @@
 
 Date: 2026-12-01. Status: discovery and isolated feasibility experiment; no app integration.
 
+Update 2026-12-02: the [browser comparison milestone is complete on 12 selected originals](RAW_COMPARISON.md). Both engines returned identical sensor values; FlashRaw is the leading prototype candidate. The generic harness now lives under `tools/raw-lab`, outside the production asset inventory, while private media manifests/reports remain outside Git. Phone, reference-color and production integration gates remain pending.
+
 ## Preserved baseline
 
 Repository baseline: `63e34f234ff1cdd1cae085ecda08f9b36f70ca78` (0.3.12). The checkout was clean and matched origin/main before research. No production JavaScript, manifest, package dependencies, service worker or build inventory was changed by this discovery. The existing editor remains the fallback and regression baseline.

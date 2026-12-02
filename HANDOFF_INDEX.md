@@ -1,10 +1,12 @@
 # Open Foto Touch 0.3.12 — handoff index
 
-Updated: 2026-12-01
+Updated: 2026-12-02
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
 RAW work: [discovery, local sensor-decode evidence and staged rollback plan](docs/RAW_DISCOVERY.md). This research does not change the production editor.
+
+RAW comparison: [12-file laptop results, FlashRaw preference and remaining integration gates](docs/RAW_COMPARISON.md), with a reproducible [isolated decoder harness](tools/raw-lab/README.md). Both engines matched every tested sensor sample; FlashRaw leads for the next opt-in prototype. No decoder is integrated or deployed yet.
 
 | Document | Purpose |
 | --- | --- |

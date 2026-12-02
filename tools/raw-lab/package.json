@@ -1,0 +1,16 @@
+{
+  "name": "open-foto-touch-raw-lab",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "select": "node select-samples.mjs",
+    "serve": "node server.cjs",
+    "verify": "node verify-samples.mjs",
+    "check": "node --check server.cjs && node --check select-samples.mjs && node --check verify-samples.mjs && node --check harness.mjs && node --check adapters.mjs"
+  },
+  "dependencies": {
+    "flashraw": "0.5.3",
+    "libraw-wasm": "1.6.0"
+  },
+  "engines": { "node": ">=18" }
+}
