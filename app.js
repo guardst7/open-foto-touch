@@ -19,7 +19,7 @@
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
     focusView: false, previousView: null, adjustmentsLocked: true,
-    undoStack: [], redoStack: [], historyTransaction: null
+    undoStack: [], redoStack: [], historyTransaction: null, crop: OpenFotoCrop.defaults()
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -43,10 +43,11 @@
     document.querySelectorAll('#adjustmentsSidebar input.range, #adjustmentsSidebar #pictureControl').forEach(control => { control.disabled = locked; });
     ['resetBtn', 'resetAllBtn', 'loadRecipeBtn'].forEach(id => { $(id).disabled = locked || (id !== 'loadRecipeBtn' && !state.sourceImage); });
     $('adjustmentsSidebar').classList.toggle('adjustments-locked', locked);
+    $('cropBtn').disabled = locked || !state.sourceImage;
   }
-  function captureEditState() { return { settings: { ...state.settings }, rotation: state.rotation }; }
+  function captureEditState() { return { settings: { ...state.settings }, rotation: state.rotation, crop: { ...state.crop } }; }
   function editStatesEqual(a, b) {
-    return a.rotation === b.rotation && JSON.stringify(a.settings) === JSON.stringify(b.settings);
+    return a.rotation === b.rotation && JSON.stringify(a.settings) === JSON.stringify(b.settings) && JSON.stringify(a.crop) === JSON.stringify(b.crop);
   }
   function syncHistoryButtons() {
     if (!$('undoBtn') || !$('redoBtn')) return;
@@ -54,6 +55,7 @@
     $('redoBtn').disabled = !state.sourceImage || !state.redoStack.length;
   }
   function clearEditHistory() {
+    state.crop = OpenFotoCrop.defaults();
     state.undoStack = [];
     state.redoStack = [];
     state.historyTransaction = null;
@@ -88,6 +90,7 @@
     const rotationChanged = state.rotation !== snapshot.rotation;
     state.settings = { ...snapshot.settings };
     state.rotation = snapshot.rotation;
+    state.crop = OpenFotoCrop.normalize(snapshot.crop);
     if (rotationChanged) { state.panX = 0; state.panY = 0; }
     state.showOriginal = false;
     syncControls();
@@ -273,7 +276,13 @@
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, 0, 0, width, height);
     applyCanvasAdjustments(canvas, settings, 1.1);
-    return rotateCanvas(canvas, state.rotation);
+    const g = OpenFotoCrop.geometry(canvas,state.rotation,state.crop);
+    const output = document.createElement('canvas');
+    output.width = Math.max(1,Math.round(g.outputW)); output.height = Math.max(1,Math.round(g.outputH));
+    const outputContext = output.getContext('2d');
+    outputContext.translate(output.width/2,output.height/2);
+    OpenFotoCrop.draw(outputContext,canvas,state.rotation,state.crop);
+    return output;
   }
 
   function applyCanvasAdjustments(canvas, settings, blurRadius) {
@@ -322,7 +331,8 @@
     const srcW = state.sourceImage.width || state.sourceImage.naturalWidth;
     const srcH = state.sourceImage.height || state.sourceImage.naturalHeight;
     const rotated = state.rotation % 180 !== 0;
-    const imageW = rotated ? srcH : srcW, imageH = rotated ? srcW : srcH;
+    const geometry = OpenFotoCrop.geometry(state.sourceImage,state.rotation,state.crop);
+    const imageW = geometry.outputW, imageH = geometry.outputH;
     const fitScale = Math.min(width / imageW, height / imageH);
     return { width, height, srcW, srcH, fitScale, imageW, imageH };
   }
@@ -350,9 +360,9 @@
     const scale = metrics.fitScale * state.zoom * dpr;
     ctx.save();
     ctx.translate((metrics.width / 2 + state.panX) * dpr, (metrics.height / 2 + state.panY) * dpr);
-    ctx.rotate(state.rotation * Math.PI / 180);
     ctx.scale(scale, scale);
-    ctx.drawImage(state.sourceImage, -metrics.srcW / 2, -metrics.srcH / 2);
+    ctx.beginPath(); ctx.rect(-metrics.imageW/2,-metrics.imageH/2,metrics.imageW,metrics.imageH); ctx.clip();
+    OpenFotoCrop.draw(ctx,state.sourceImage,state.rotation,state.crop);
     ctx.restore();
     applyCanvasAdjustments(canvas, settings, 1.1 * scale);
   }
@@ -398,6 +408,8 @@
     if (!state.sourceImage) return;
     recordEdit(() => {
       state.rotation = (state.rotation + degrees + 360) % 360;
+      const c = state.crop;
+      state.crop = degrees > 0 ? { x:1-c.y-c.h,y:c.x,w:c.h,h:c.w,angle:c.angle } : { x:c.y,y:1-c.x-c.w,w:c.h,h:c.w,angle:c.angle };
       state.panX = 0; state.panY = 0;
       renderPreview();
       setStatus(`Image rotated ${state.rotation}° · Unsaved adjustments`);
@@ -567,7 +579,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.5', rotation: state.rotation,
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.6', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -599,6 +611,7 @@
           }
         }
         state.rotation = [0, 90, 180, 270].includes(Number(recipe.rotation)) ? Number(recipe.rotation) : 0;
+        state.crop = OpenFotoCrop.normalize(recipe.crop);
         state.panX = 0; state.panY = 0;
         state.showOriginal = false;
         syncControls();
@@ -627,6 +640,13 @@
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
   $('undoBtn').addEventListener('click', undoEdit);
+  $('cropBtn').addEventListener('click', () => {
+    if (state.adjustmentsLocked || !state.sourceImage) return;
+    OpenFotoCrop.open(state.sourceImage,state.rotation,state.crop, crop => {
+      recordEdit(() => { state.crop = crop; state.zoom = 1; state.panX = 0; state.panY = 0; });
+      renderPreview(); setStatus('Crop applied · Unsaved adjustments');
+    });
+  });
   $('redoBtn').addEventListener('click', redoEdit);
   $('adjustmentLock').addEventListener('change', event => {
     state.adjustmentsLocked = event.target.checked;

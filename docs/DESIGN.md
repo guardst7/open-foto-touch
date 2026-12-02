@@ -1,6 +1,6 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.5**
+Updated: 2026-12-01 · Describes implemented version **0.3.6**
 
 ## Purpose and principles
 
@@ -96,3 +96,7 @@ Ready offline describes app-file availability. Photos, recipes and sessions are 
 Genuine RAW decoding, source-linked recipe validation, durable edit recovery, crop, batch work, native wrappers and app-store distribution are unimplemented. Rotation is a nondestructive 90° orientation operation, not a free-angle straighten tool. Add features only when they support the simple correction workflow. Establish data handling, migration and rendering behavior before adding persistent photo storage or changing the processing architecture.
 
 See [ARCHITECTURE.md](ARCHITECTURE.md) for implementation and [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for release evidence and next milestones.
+
+## Crop and straighten (0.3.6)
+
+One Crop & straighten button below Undo/Redo opens a temporary dialog. The dialog uses the available screen width with a bounded photo preview and controls below, keeping permanent sidebar space small. On touch screens, 24 CSS pixel corner hit areas support resizing; dragging inside moves the frame. Width/height sliders provide keyboard and alternate touch input. Aspect choices are Free, Original, Square, 4:3, 4:5 and 16:9. Straighten spans -15 to +15 degrees and automatically enlarges the image to cover empty corners. Apply records one undo step; Cancel/Escape discard the draft. Lock disables the tool. The crop tool preview shows source colors; the main preview shows the applied adjustments.

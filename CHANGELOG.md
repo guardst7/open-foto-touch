@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.6 — 2026-12-01
+
+- Added a compact Crop & straighten tool with corner resizing, frame movement, aspect ratios, keyboard-accessible size sliders and Apply/Cancel.
+- Included crop and straighten in preview, JPEG export, recipes and Undo/Redo.
+
+
 ## 0.3.5 — 2026-12-01
 
 - Added Undo and Redo for adjustment changes, tone presets, reset, image rotation and recipe loading. Continuous slider drags are grouped as one edit; history is limited to 50 in-memory states and resets when another photo opens.

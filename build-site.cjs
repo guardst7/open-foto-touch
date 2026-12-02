@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 
 const root = __dirname;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const sources = ['index.html', 'core.js', 'app.js', 'pwa.js', 'pwa.css', 'manifest.webmanifest',
+const sources = ['index.html', 'core.js', 'crop.js', 'app.js', 'pwa.js', 'pwa.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'assets/open-foto-touch.svg'];
 
 function build(output = path.join(root, '_site')) {

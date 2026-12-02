@@ -1,10 +1,10 @@
 # Developer handoff — Open Foto Touch
 
-Updated: 2026-12-01 · Current application version: **0.3.5**
+Updated: 2026-12-01 · Current application version: **0.3.6**
 
 ## Current state
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.5 adds Undo/Redo, press-and-hold original comparison and a Lock checkbox for adjustment controls, alongside brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.6 adds Undo/Redo, press-and-hold original comparison and a Lock checkbox for adjustment controls, alongside brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**
 
 | Item | Current state |
 | --- | --- |
@@ -15,7 +15,7 @@ Updated: 2026-12-01 · Current application version: **0.3.5**
 | Previous successful deployment | https://github.com/guardst7/open-foto-touch/actions/runs/46747400556 |
 | Hosting | GitHub Pages, configured to GitHub Actions |
 | Build output | `_site/`, generated and Git-ignored |
-| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.5 |
+| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.6 |
 | License | No software license selected |
 
 Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, and [TEST_REPORT.md](../TEST_REPORT.md) for evidence and verification limits.
@@ -29,7 +29,7 @@ Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTUR
 - The intended distribution is free public access, not a paid product. Do not choose a software license without the user's decision.
 - Work in the provided local repository, test there, commit locally and push through normal Git. Avoid a second checkout or per-file GitHub uploads for routine work.
 
-## Implemented in 0.3.5
+## Implemented in 0.3.6
 
 - A **Lock** checkbox disables adjustment sliders, the tone preset, reset actions and recipe loading without changing existing values. Unlock to continue editing.
 - Undo/Redo track the last 50 in-memory edit states (settings and rotation); slider drags are grouped. The original comparison button shows the unadjusted rendering only while pressed and restores the edit on release.
@@ -119,7 +119,7 @@ Physical iOS/Android installation, installed standalone windows, large-image mem
 
 ## Windows package boundary
 
-The hosted PWA is the recommended 0.3.5 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.5 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
+The hosted PWA is the recommended 0.3.6 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.6 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
 
 ## Rollback plan
 
@@ -137,3 +137,7 @@ The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser sho
 6. Decide the software license with the user. Verify the separate Windows installer if that distribution route is retained.
 
 Responsive/PWA delivery is implemented; physical-device validation remains. Full-resolution RAW development is the principal product gap.
+
+## Crop release verification and rollback
+
+0.3.6: 24 automated tests passed, including crop dimensions, invalid bounds and straighten coverage, and the offline build completed with 11 files. Local browser review was blocked by a localhost connection timeout; physical laptop/phone dialog layout, touch dragging and JPEG export still need acceptance checks. Roll back this crop release with `git revert <crop-feature-commit>` followed by a normal push. No source-photo migration is involved. Recipes saved with crop retain the new field; the previous version ignores it, so keep exported cropped images when reverting.

@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-01 · Describes implemented version **0.3.5**
+Updated: 2026-12-01 · Describes implemented version **0.3.6**
 
 ## System boundary
 
@@ -77,7 +77,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.5",
+  "appVersion": "0.3.6",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",
@@ -134,3 +134,7 @@ The 0.3.1 baseline had 19 passing Node tests. Later releases add preview zoom/ro
 The 0.3.1 baseline demonstrated offline reload/local JPEG editing/export with the preview server stopped and no horizontal overflow at 390px. New zoom, touch gestures and rotated JPEG export need browser verification and phone testing. Physical mobile installation, standalone windows, constrained-device performance, full accessibility and the Windows installer lifecycle remain to be verified.
 
 Relevant extension risks include genuine RAW sample coverage, recipe source identity/round trips, failed-load/session cleanup, main-thread processing cost, metadata correctness, storage eviction and multi-window updates. See [DEVELOPER_HANDOFF.md](DEVELOPER_HANDOFF.md) for priorities and [DESIGN.md](DESIGN.md) for product constraints.
+
+## Crop geometry (0.3.6)
+
+crop.js owns normalized crop bounds in quarter-rotated image coordinates and a straighten angle. A shared draw transform serves the viewport and exported JPEG. The straighten cover factor is calculated from the inverse-rotated output corners, preserving the base rectangle without transparent edges. Output dimensions are the crop fraction of the rotated decoded dimensions. The viewport remains bounded by the screen. Export makes one cropped output canvas after adjustment processing. History snapshots and recipe files include crop; older recipes without crop use the full image. The existing recipe format version remains compatible, although older app versions ignore the added crop field. crop.js is included in offline inventory and Windows installer payload.
