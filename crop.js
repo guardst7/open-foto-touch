@@ -93,8 +93,22 @@
     dialog.querySelector('[data-action="reset"]').onclick=()=>{draft=defaults();select.value='0';paint();};
     dialog.querySelector('[data-action="cancel"]').onclick=()=>dialog.close();
     dialog.querySelector('[data-action="apply"]').onclick=()=>{onApply(normalize(draft));dialog.close();};
-    dialog.addEventListener('close',()=>dialog.remove());
-    dialog.showModal(); paint();
+    const scrollX=window.scrollX, scrollY=window.scrollY;
+    const bodyStyle=document.body.style.cssText;
+    const page=document.documentElement;
+    const wasLocked=page.classList.contains('crop-modal-open');
+    function unlockPage() {
+      document.body.style.cssText=bodyStyle;
+      if(!wasLocked) page.classList.remove('crop-modal-open');
+      window.scrollTo(scrollX,scrollY);
+      dialog.remove();
+    }
+    // Fixed body prevents mobile browsers from scrolling the document under a modal.
+    page.classList.add('crop-modal-open');
+    Object.assign(document.body.style,{position:'fixed',top:`${-scrollY}px`,left:`${-scrollX}px`,width:'100%',overflow:'hidden'});
+    dialog.querySelector('.crop-preview').addEventListener('touchmove',event=>event.preventDefault(),{passive:false});
+    dialog.addEventListener('close',unlockPage,{once:true});
+    try { dialog.showModal(); paint(); } catch(error) { unlockPage(); throw error; }
   };
   if (typeof module !== 'undefined') module.exports = root.OpenFotoCrop;
 })(typeof window !== 'undefined' ? window : globalThis);

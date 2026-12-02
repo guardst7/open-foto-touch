@@ -1,5 +1,9 @@
 # Changelog
 
+## Crop touch fix — 2026-12-01
+
+- Freeze background page scrolling while the crop dialog is open, contain scrolling within the dialog, and restore the previous page position on close. Touch gestures over the crop preview stay with the frame.
+
 ## 0.3.6 — 2026-12-01
 
 - Added a compact Crop & straighten tool with corner resizing, frame movement, aspect ratios, keyboard-accessible size sliders and Apply/Cancel.

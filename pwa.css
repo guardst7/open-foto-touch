@@ -1,9 +1,10 @@
 [hidden] { display: none !important; }
-.crop-dialog { width:min(960px,96vw); max-height:96dvh; overflow:auto; border:1px solid #52606b; border-radius:12px; background:#171e24; color:#e6edf2; padding:16px; }
+.crop-modal-open { overflow:hidden; overscroll-behavior:none; }
+.crop-dialog { width:min(960px,96vw); max-height:96dvh; overflow:auto; overscroll-behavior:contain; -webkit-overflow-scrolling:touch; border:1px solid #52606b; border-radius:12px; background:#171e24; color:#e6edf2; padding:16px; }
 .crop-dialog::backdrop { background:#000c; }
 .crop-dialog h2 { margin:0; font-size:18px; }
 .crop-dialog p { font-size:12px; color:#96a4ae; }
-.crop-preview { display:flex; justify-content:center; background:#050607; }
+.crop-preview { display:flex; justify-content:center; background:#050607; touch-action:none; overscroll-behavior:none; user-select:none; -webkit-user-select:none; }
 .crop-preview canvas { display:block; max-width:100%; max-height:55dvh; width:auto; height:auto; touch-action:none; }
 .crop-controls { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; padding:12px 0; }
 .crop-controls label { display:flex; flex-wrap:wrap; gap:8px; align-items:center; }
