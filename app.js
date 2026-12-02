@@ -19,7 +19,7 @@
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
     focusView: false, previousView: null, adjustmentsLocked: true,
-    undoStack: [], redoStack: [], historyTransaction: null, crop: OpenFotoCrop.defaults()
+    undoStack: [], redoStack: [], historyTransaction: null, crop: OpenFotoCrop.defaults(), pickingWhiteBalance:false, whiteBalanceTouch:null
   };
 
   function setStatus(text) { $('footerStatus').textContent = text; }
@@ -44,6 +44,8 @@
     ['resetBtn', 'resetAllBtn', 'loadRecipeBtn'].forEach(id => { $(id).disabled = locked || (id !== 'loadRecipeBtn' && !state.sourceImage); });
     $('adjustmentsSidebar').classList.toggle('adjustments-locked', locked);
     $('cropBtn').disabled = locked || !state.sourceImage;
+    $('whiteBalancePicker').disabled=locked||!state.sourceImage;
+    if(locked)setWhiteBalancePicker(false);
     syncCustomPresetButtons();
   }
   function presetStore() {return OpenFotoPresets.create(window.localStorage,SETTINGS_DEFAULT,LIMITS);}
@@ -75,6 +77,7 @@
     $('redoBtn').disabled = !state.sourceImage || !state.redoStack.length;
   }
   function clearEditHistory() {
+    setWhiteBalancePicker(false);
     state.crop = OpenFotoCrop.defaults();
     state.undoStack = [];
     state.redoStack = [];
@@ -281,6 +284,37 @@
 
   function applyAdjustments(imageData, settings) {
     return OpenFotoTouchCore.adjustPixels(imageData, settings);
+  }
+
+  function setWhiteBalancePicker(active) {
+    state.pickingWhiteBalance=active;state.whiteBalanceTouch=null;
+    $('whiteBalancePicker').setAttribute('aria-pressed',String(active));
+    $('whiteBalancePicker').textContent=active?'Cancel white balance picker':'Pick white balance';
+    $('canvasShell').classList.toggle('picking-white-balance',active);
+    $('whiteBalanceHint').textContent=active?'Tap a neutral gray or white area in the photo. Tap Cancel or press Escape to stop.':'Pick a neutral gray or white area in the photo.';
+  }
+  function pickWhiteBalance(event) {
+    if(state.adjustmentsLocked||!state.sourceImage)return;
+    const rect=$('canvasShell').getBoundingClientRect(),metrics=fitMetrics();
+    const g=OpenFotoCrop.geometry(state.sourceImage,state.rotation,state.crop);
+    const point=OpenFotoWhiteBalance.sourcePoint(event.clientX-rect.left,event.clientY-rect.top,metrics,state,state.sourceImage,g,state.rotation);
+    try {
+      if(!point)throw new Error('Tap inside the photo, rather than its border.');
+      const image=state.sourceImage;
+      const x=Math.max(0,Math.floor(point.x)-2),y=Math.max(0,Math.floor(point.y)-2);
+      const width=Math.min(5,image.width-x),height=Math.min(5,image.height-y);
+      const canvas=document.createElement('canvas');canvas.width=width;canvas.height=height;
+      const ctx=canvas.getContext('2d',{willReadFrequently:true});ctx.drawImage(image,x,y,width,height,0,0,width,height);
+      const data=ctx.getImageData(0,0,width,height).data;
+      let r=0,green=0,b=0,count=0;
+      for(let i=0;i<data.length;i+=4){if(data[i+3]){r+=data[i];green+=data[i+1];b+=data[i+2];count++;}}
+      if(!count)throw new Error('Could not sample that area. Try another point.');
+      const result=OpenFotoWhiteBalance.correction(r/count,green/count,b/count,Number(state.settings.exposure));
+      recordEdit(()=>{state.settings.temperature=result.temperature;state.settings.tint=result.tint;state.showOriginal=false;syncControls();});
+      setWhiteBalancePicker(false);renderPreview();
+      const message=result.limited?'White balance adjusted to control limits. Fine-tune Temperature and Tint.':'White balance applied. Undo restores the previous settings.';
+      $('whiteBalanceHint').textContent=message;setStatus('White balance applied · Unsaved adjustments');showToast(message);
+    }catch(error){$('whiteBalanceHint').textContent=error.message;showToast(error.message,'error');}
   }
 
   function renderToCanvas(image, settings, maxDimension) {
@@ -639,7 +673,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.9', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.10', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -700,6 +734,12 @@
   $('resetBtn').addEventListener('click', resetSettings);
   $('resetAllBtn').addEventListener('click', resetSettings);
   $('undoBtn').addEventListener('click', undoEdit);
+  $('whiteBalancePicker').addEventListener('click',()=>{
+    if(state.adjustmentsLocked||!state.sourceImage)return;
+    if(!state.pickingWhiteBalance&&state.settings.pictureControl==='Monochrome'){showToast('Choose a color tone preset before picking white balance.');return;}
+    setWhiteBalancePicker(!state.pickingWhiteBalance);
+    if(state.pickingWhiteBalance){state.showOriginal=false;renderPreview();if(window.innerWidth<=900)$('canvasShell').scrollIntoView({block:'center',behavior:'smooth'});}
+  });
   $('customPresetSelect').addEventListener('change',()=>{
     const presets=refreshCustomPresets();
     const preset=presets?.find(p=>p.id===$('customPresetSelect').value);
@@ -796,11 +836,19 @@
   document.addEventListener('fullscreenchange', handleFullscreenChange);
   document.addEventListener('webkitfullscreenchange', handleFullscreenChange);
   window.addEventListener('keydown', event => {
+    if(event.key==='Escape'&&state.pickingWhiteBalance){setWhiteBalancePicker(false);return;}
     if (event.key === 'Escape' && state.focusView && !state.nativeFullscreen) leaveFocusView();
   });
   const previewShell = $('canvasShell');
   previewShell.addEventListener('pointerdown', event => {
     if (!state.sourceImage) return;
+    if(state.pickingWhiteBalance){
+      if(event.pointerType==='mouse'&&event.button!==0)return;
+      event.preventDefault();previewShell.setPointerCapture(event.pointerId);
+      if(state.whiteBalanceTouch)state.whiteBalanceTouch.cancelled=true;
+      else state.whiteBalanceTouch={id:event.pointerId,x:event.clientX,y:event.clientY,cancelled:false};
+      return;
+    }
     event.preventDefault();
     previewShell.setPointerCapture(event.pointerId);
     const rect = previewShell.getBoundingClientRect();
@@ -808,6 +856,7 @@
     startGesture();
   });
   previewShell.addEventListener('pointermove', event => {
+    if(state.pickingWhiteBalance){const touch=state.whiteBalanceTouch;if(touch&&Math.hypot(event.clientX-touch.x,event.clientY-touch.y)>12)touch.cancelled=true;return;}
     if (!state.pointers.has(event.pointerId)) return;
     const rect = previewShell.getBoundingClientRect();
     state.pointers.set(event.pointerId, { x: event.clientX - rect.left, y: event.clientY - rect.top });
@@ -815,6 +864,11 @@
   });
   const endPointer = event => { state.pointers.delete(event.pointerId); startGesture(); };
   previewShell.addEventListener('pointerup', endPointer);
+  previewShell.addEventListener('pointerup',event=>{
+    const touch=state.whiteBalanceTouch;
+    if(state.pickingWhiteBalance&&touch?.id===event.pointerId){state.whiteBalanceTouch=null;if(!touch.cancelled)pickWhiteBalance(event);}
+  });
+  ['pointercancel','lostpointercapture'].forEach(name=>previewShell.addEventListener(name,()=>{state.whiteBalanceTouch=null;}));
   previewShell.addEventListener('pointercancel', endPointer);
   previewShell.addEventListener('lostpointercapture', endPointer);
   previewShell.addEventListener('wheel', event => {

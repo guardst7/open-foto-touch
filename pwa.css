@@ -1,4 +1,7 @@
 [hidden] { display: none !important; }
+#whiteBalancePicker { min-height:44px; margin-top:8px; }
+#canvasShell.picking-white-balance,#canvasShell.picking-white-balance:active { cursor:crosshair; }
+#whiteBalancePicker[aria-pressed=true] { border-color:#e1ad62; color:#f0c98e; }
 .custom-presets { margin:10px 0 16px; border-block:1px solid #2a353e; padding:8px 0; }
 .custom-presets summary { min-height:40px; cursor:pointer; padding:10px 0; font-weight:600; }
 .custom-presets label { display:block; margin:10px 0 6px; color:#96a4ae; font-size:12px; }

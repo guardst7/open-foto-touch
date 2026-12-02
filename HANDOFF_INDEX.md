@@ -1,4 +1,4 @@
-# Open Foto Touch 0.3.9 — handoff index
+# Open Foto Touch 0.3.10 — handoff index
 
 Updated: 2026-12-01
 
@@ -16,4 +16,4 @@ Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current re
 | [Test report](TEST_REPORT.md) | Verified checks and unverified scenarios |
 | [Changelog](CHANGELOG.md) | Version history |
 
-Version 0.3.9 adds Undo/Redo and press-and-hold original comparison, alongside a Lock checkbox for adjustment controls, brand-neutral interface copy, collapsible desktop sidebars and full-screen photo review. It also includes source-pixel zoom, touch pinch/pan and rotated export. The hosted PWA is at [GitHub Pages](https://guardst7.github.io/open-foto-touch/); full RAW development remains unimplemented. The prebuilt Windows installer ZIP remains 0.3.0. Work in `C:\Repos\open-foto-touch`, commit locally and push through normal Git.
+Version 0.3.10 adds Undo/Redo and press-and-hold original comparison, alongside a Lock checkbox for adjustment controls, brand-neutral interface copy, collapsible desktop sidebars and full-screen photo review. It also includes source-pixel zoom, touch pinch/pan and rotated export. The hosted PWA is at [GitHub Pages](https://guardst7.github.io/open-foto-touch/); full RAW development remains unimplemented. The prebuilt Windows installer ZIP remains 0.3.0. Work in `C:\Repos\open-foto-touch`, commit locally and push through normal Git.

@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.3.10 — 2026-12-01
+
+- Added Pick white balance beside Temperature/Tint. Tap a neutral point to adjust both controls as one undoable edit; supports crop, straighten, rotation, zoom and pan.
+- Rejects clipped/dark samples, supports Cancel/Escape, and respects Lock.
+
+
 ## 0.3.9 — 2026-12-01
 
 - Added My presets near Tone preset: save current adjustments under a name, apply to another photo, rename or delete. Presets persist in this browser on the device.
