@@ -2,6 +2,8 @@
 
 This tooling compares **libraw-wasm 1.6.0** and **flashraw 0.5.3**. It has its own pinned dependencies and is excluded from the production build. Nothing imports it from the editor. See [the measured comparison](../../docs/RAW_COMPARISON.md).
 
+Independent camera-processing work is preserved in [research/](research/README.md), with [findings and a session resume checklist](../../docs/RAW_INDEPENDENT_NIKON.md). Portable curve/profile tests require no Nikon installation. Native reference probes are separate optional research tools; they are not an application dependency.
+
 ## Camera JPEG reference comparison
 
 The acceptance target is the camera's recorded as-shot appearance. A preferred or brighter generic rendering is not sufficient. See [the camera JPEG results and settings audit](../../docs/RAW_CAMERA_REFERENCE.md).

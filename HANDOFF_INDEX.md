@@ -4,6 +4,8 @@ Updated: 2026-12-02
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
+**Resume active RAW work here:** [independent Nikon processing findings, preserved code and exact next investigation](docs/RAW_INDEPENDENT_NIKON.md). The current goal is an independent implementation using installed Nikon code as a reference. Custom curve evaluation and profile classification are validated; built-in Vivid rendering remains incomplete. This supersedes the earlier proposed DLL bridge/SDK route as the next task.
+
 RAW work: [discovery, local sensor-decode evidence and staged rollback plan](docs/RAW_DISCOVERY.md). This research does not change the production editor.
 
 RAW comparison: [12-file laptop results, FlashRaw preference and remaining integration gates](docs/RAW_COMPARISON.md), with a reproducible [isolated decoder harness](tools/raw-lab/README.md). Both engines matched every tested sensor sample; FlashRaw leads for the next opt-in prototype. No decoder is integrated or deployed yet.

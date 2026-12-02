@@ -27,6 +27,8 @@ flowchart LR
 
 Planned RAW extension (laboratory only): keep `sensor decoder → camera rendering → user edits → export` as explicit stages. The decoder adapter remains replaceable; camera Picture Control/tone/sharpening interpretation must not be embedded in unrelated UI code. Version as-shot development state separately from user offsets and retain the ability to regenerate from original sensor bytes. Treat the original camera JPEG as a separately identified reference, never as proof that sensor rendering matched. The [paired-reference laboratory](../tools/raw-lab/README.md) runs outside the production build and now owns its decoding jobs in terminable workers. See [remaining fidelity gaps](RAW_CAMERA_REFERENCE.md).
 
+Independent processing research now includes portable custom-curve and profile-classification modules in `tools/raw-lab/research`, with synthetic fixtures and isolated reference probes. The intended architecture uses these as independent stages or improvements to interchangeable libraries; it does not require Nikon DLLs at application runtime. They are not imported by production. Built-in Vivid/color/ADL processing remains unresolved; see [current evidence and resume instructions](RAW_INDEPENDENT_NIKON.md).
+
 | Component | Responsibility |
 | --- | --- |
 | `index.html` | DOM, metadata, original desktop styles, controls, file inputs and install-help dialog. Loads core, controller, then installation controller. |

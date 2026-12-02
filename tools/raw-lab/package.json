@@ -6,10 +6,10 @@
     "select": "node select-samples.mjs",
     "pairs": "node select-pairs.mjs",
     "import-nikon": "node import-nikon.mjs",
-    "test": "node --test lab.test.mjs",
+    "test": "node --test lab.test.mjs research/custom-tone.test.mjs research/builtin-picture-control.test.mjs",
     "serve": "node server.cjs",
     "verify": "node verify-samples.mjs",
-    "check": "node --check server.cjs && node --check select-samples.mjs && node --check select-pairs.mjs && node --check pair-metadata.mjs && node --check verify-samples.mjs && node --check harness.mjs && node --check adapters.mjs && node --check camera-pairs.mjs && node --check compare-worker.mjs && node --check comparison.mjs && node --check nikon-tiff.mjs && node --check import-nikon.mjs"
+    "check": "node --check server.cjs && node --check select-samples.mjs && node --check select-pairs.mjs && node --check pair-metadata.mjs && node --check verify-samples.mjs && node --check harness.mjs && node --check adapters.mjs && node --check camera-pairs.mjs && node --check compare-worker.mjs && node --check comparison.mjs && node --check nikon-tiff.mjs && node --check import-nikon.mjs && node --check research/custom-tone.mjs && node --check research/builtin-picture-control.mjs"
   },
   "dependencies": {
     "flashraw": "0.5.3",

@@ -4,6 +4,8 @@ Updated: 2026-12-02 · Current application version: **0.3.12**
 
 ## Current state
 
+**Active RAW direction:** [independent Nikon processing findings and resume checklist](RAW_INDEPENDENT_NIKON.md). The user wants to use installed Nikon code as a reference to build independent code or improve a swappable existing library, not ship/load Nikon DLLs in the app. Standalone curve evaluation and profile selection are now preserved under `tools/raw-lab/research`, with synthetic fixtures and reproducible probes. 56 repository tests pass. Built-in Vivid color/tone/ADL rendering is still incomplete. Resume the table-generator investigation documented there; do not restart the earlier native-bridge/SDK acquisition route. Complete private evidence remains outside Git, with its location documented in that report.
+
 Nikon rendering update: [six ViewNX TIFF reference comparisons and SDK feasibility](RAW_NIKON_RENDERING.md). Nikon's recorded-settings exports reduced average camera-JPEG RGB mismatch to 3.82 versus FlashRaw standard's 7.38, without exact equality. All original and derived files passed integrity checks. The optional fourth reference pane/importer stays in the isolated lab; 47 repository tests pass. SDK license restrictions require review before acceptance/download; native platform/API compatibility is not yet proven. No SDK terms were accepted and no production assets changed.
 
 Camera fidelity update: [the paired-reference results](RAW_CAMERA_REFERENCE.md) use six original RAW+JPEG captures from the user-designated collection. FlashRaw standard has lower average mismatch, but Vivid, sharpening, NR and Active D-Lighting compatibility remain unimplemented/unverified. Do not equate preferred brightness or successful decoding with camera-as-shot fidelity. The lab now provides aligned full-resolution reference panes and worker cancellation; production remains unchanged.
@@ -135,8 +137,8 @@ The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser sho
 
 ## Next work, in priority order
 
-1. Obtain user-approved original D5100 NEFs and matching references. Inventory preview variants, dimensions and metadata without changing originals.
-2. Select and validate genuine RAW decoding, including licensing, browser/WASM feasibility, bit depth and memory. Keep any preview fallback clearly identified.
+1. Continue independent camera-processing discovery from [the saved trace and next steps](RAW_INDEPENDENT_NIKON.md). Original D5100 RAW/JPEG and Nikon TIFF references have already been selected and compared; do not repeat their preparation or modify originals.
+2. Preserve interchangeable decoder and camera-rendering boundaries. Establish recorded-setting fidelity, input spaces and processing order, then validate browser/mobile memory, cancellation and export before production integration. Keep the embedded-preview fallback available.
 3. Strengthen recipe round trips, source identity and source-mismatch handling while retaining legacy format support.
 4. Validate installation, reopening, local-file editing, exports and updates on real Android/iOS devices and desktop standalone windows. Profile large images.
 5. Verify multi-window update consent, interrupted deployments, storage eviction and a deployed rollback.
