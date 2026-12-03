@@ -20,6 +20,12 @@ The [camera-reference report](RAW_CAMERA_REFERENCE.md) describes selection, reco
 
 Scores are mean absolute RGB differences in encoded 8-bit sRGB, using identical 512-long-edge resamples. They are numerical mismatch diagnostics, not perceptual quality rankings, Delta E, full-resolution detail assessments or a percentage of image correctness. Nikon exports were slightly darker on average in every pair (signed encoded-luma differences from -1.33 to -3.63). Pair 6's stronger blue sky was visibly much closer to the camera JPEG in the Nikon export. No objective sharpening/noise superiority is asserted.
 
+## Relevance to the current High precision mode
+
+The user has now compared the deployed app's High precision and Compatibility modes on a D5100 RAW file and reports that Compatibility is brighter. This does not contradict the reference results: the modes do not currently share a rendering baseline. Compatibility asks FlashRaw for `rgba8` with `standard` tone; High precision asks for linear `linear-rgb-f16` and applies the app's own transforms before display encoding. The second path preserves a linear working frame for edits but does not yet reproduce ViewNX's recorded-settings camera rendering. Brightness alone cannot establish which contains more recoverable sensor detail.
+
+The six-pair ViewNX experiment above already compared original camera JPEGs, sensor-rendered alternatives and recorded-settings ViewNX TIFF exports. Its capture settings were Vivid, sharpness 4, Auto WB, Auto Active D-Lighting and Normal High ISO NR. ViewNX exports were closer on all six selected captures (average RGB MAE 3.82 versus FlashRaw standard 7.38), but they were not exact. Reuse these fixed references. The next design step is to keep the linear RAW working buffer, read supported recorded parameters into a camera-render adapter, and apply a disclosed as-shot baseline before user adjustments. Reading numeric parameters without the corresponding Nikon tone/color/detail processing will not make the render match ViewNX or the in-camera JPEG.
+
 ## Reference creation and preservation
 
 Only verified disposable copies were opened in ViewNX 2.10.3. Six RAW-only copies were marked read-only. Recorded Value white balance and Recorded Value Picture Control were confirmed in the interface, with no additional adjustment offsets. The user completed the native conversion dialog: TIFF (16 Bit), original dimensions, no LZW, retaining metadata and the ICC profile. The destination was the disposable copies' folder, outside the media tree and repository.

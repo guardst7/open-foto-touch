@@ -4,27 +4,27 @@ Updated: 2026-12-02 · Current application version: **0.3.14**
 
 ## Current state
 
-**Active RAW direction:** implement and accept a generic sensor-derived RAW baseline before returning to Nikon-specific research. Version 0.3.13 now integrates FlashRaw 0.5.3 in an isolated worker; see [integration comparison and remaining validation](RAW_COMPARISON.md). The prior LibRaw/FlashRaw and camera-JPEG comparisons already exist; do not repeat them. Nikon reverse-engineering is paused and checkpointed in [the independent-processing handoff](RAW_INDEPENDENT_NIKON.md). Full photo-derived evidence remains private; preserve `C:\Media` originals.
+**Active RAW direction:** establish a camera-as-shot baseline on top of generic sensor decoding. Version 0.3.14 integrates FlashRaw 0.5.3 with selectable High precision (linear half-float) and Compatibility (8-bit) paths and is published. Their initial tone rendering currently differs: Compatibility uses FlashRaw `standard` tone, while High precision uses the app's linear-frame renderer. The user's comparison shows Compatibility brighter; do not treat this as a bit-depth comparison. See [high-precision pipeline](HIGH_PRECISION_RAW_PIPELINE.md), [camera-reference results](RAW_CAMERA_REFERENCE.md) and [ViewNX rendering findings](RAW_NIKON_RENDERING.md). Existing LibRaw/FlashRaw, six-pair camera-JPEG and six-pair ViewNX comparisons are complete; reuse them rather than repeating preparation. Keep full photo-derived evidence private and preserve `C:\Media` originals.
 
-Nikon rendering research: [six ViewNX TIFF reference comparisons and SDK feasibility](RAW_NIKON_RENDERING.md). Nikon's recorded-settings exports reduced average camera-JPEG RGB mismatch to 3.82 versus FlashRaw standard's 7.38, without exact equality. These are historical lab findings; they are not the current production baseline. No SDK terms were accepted and no Nikon SDK is an app dependency.
+Nikon rendering research: [six ViewNX TIFF reference comparisons and SDK feasibility](RAW_NIKON_RENDERING.md). For the tested D5100 captures, recorded-settings ViewNX exports reduced average camera-JPEG RGB mismatch to 3.82 versus FlashRaw standard's 7.38, without exact equality. This is evidence that reading settings and using Nikon's rendering matter together; metadata alone does not reproduce the processing. No SDK terms were accepted and no Nikon SDK is an app dependency.
 
 Camera fidelity research: [the paired-reference results](RAW_CAMERA_REFERENCE.md) use six original RAW+JPEG captures from the user-designated collection. FlashRaw standard has lower average mismatch, but Vivid, sharpening, NR and Active D-Lighting compatibility remain unimplemented/unverified. Do not equate preferred brightness or successful decoding with camera-as-shot fidelity. The lab provides aligned full-resolution reference panes and worker cancellation.
 
 RAW decoder comparison: [12-file LibRaw/FlashRaw comparison](RAW_COMPARISON.md) and [isolated harness instructions](../tools/raw-lab/README.md). FlashRaw led this limited evaluation and is now the initial app backend. Keep the private sample/report files outside Git.
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.14 adds a selectable initial high-precision linear half-float RAW path alongside the 8-bit compatibility path. It does not reproduce a camera's complete in-camera processing. It also includes Undo/Redo, lockable controls, collapsible desktop sidebars, full-screen review, source-resolution zoom, touch pinch/pan and 90° rotation. The high-precision refactor and remaining acceptance gates are documented in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md). Keep 0.3.13 as deployment rollback baseline until laptop/phone, export and offline checks pass.
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.14 is deployed with a selectable high-precision linear half-float RAW path and an 8-bit compatibility path. Neither currently reproduces the full camera-as-shot rendering. The user's latest screenshots show Compatibility is brighter than High precision because the modes use different tone rendering. Keep the 8-bit path as rollback and performance fallback while the camera-render baseline is investigated. Details are in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md).
 
 | Item | Current state |
 | --- | --- |
 | Working repository | `C:\Repos\open-foto-touch` |
 | Remote | https://github.com/guardst7/open-foto-touch |
 | Production | https://guardst7.github.io/open-foto-touch/ |
-| Production app before this feature | 0.3.12, build release `b1384f5bdeef4beede3e` |
-| Local HEAD before this feature | `334b38a` (five local commits ahead of origin) |
-| Current local production baseline before RAW integration | `334b38a` plus earlier local research commits |
+| Current production app | 0.3.14, commit `8621dd0` |
+| Current local HEAD | `8621dd0` (`main` matches `origin/main`) |
+| High-precision rollback baseline | Parent commit `36e4f0c` (0.3.13 compatibility RAW path) |
 | Hosting | GitHub Pages, configured to GitHub Actions |
 | Build output | `_site/`, generated and Git-ignored |
-| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.13 |
+| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.14 |
 | License | No software license selected |
 
 Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, and [TEST_REPORT.md](../TEST_REPORT.md) for evidence and verification limits.
@@ -68,9 +68,9 @@ Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTUR
 
 ## Nikon D5100 and RAW requirement
 
-The original specialist goal is a **Nikon D5100** workflow inspired by ViewNX/NX Studio: inspect capture parameters and eventually perform genuine RAW development with non-destructive edit saving. That goal remains incomplete.
+The specialist goal is a **Nikon D5100** workflow inspired by ViewNX/NX Studio: inspect capture parameters and perform RAW development that starts from the camera's recorded settings, with non-destructive edits. Generic sensor-derived RAW decoding is deployed, but camera-as-shot rendering remains incomplete. The six-pair ViewNX comparison in [RAW_NIKON_RENDERING.md](RAW_NIKON_RENDERING.md) is an existing reference; do not redo its export preparation.
 
-The current app parses TIFF containers and extracts an embedded JPEG. It does not demosaic sensor data; RAW-input output dimensions and detail are limited to the selected preview. EXIF and selected MakerNote inspection are partial and read-only. Generic tone presets do not reproduce Nikon's native RAW rendering.
+The current app uses FlashRaw to develop sensor data, with linear half-float and 8-bit standard-tone modes. The decoder can expose recorded metadata, but the app does not yet map Nikon Picture Control, tone, Active D-Lighting, sharpening or noise-reduction settings into a ViewNX-like rendering. EXIF and selected MakerNote inspection are partial and read-only. Generic tone presets do not reproduce Nikon's native RAW rendering.
 
 Keep capture facts (camera, ISO, shutter, aperture, recorded white balance, etc.) separate from user development adjustments. `.rpd.json` recipes are not Nikon `NKSC_PARAM`/`.NKSC_PARAM` files and do not round-trip into Nikon software. Do not advertise the release as a replacement for ViewNX/NX Studio.
 
@@ -93,7 +93,7 @@ Recipes use `open-foto-touch-recipe`, version 1. Continue accepting `photo-desk-
 | Offline worker and static build | `sw-template.js`, `build-site.cjs` |
 | Publishing | `.github/workflows/pages.yml` |
 | Tests | `tests/core.test.cjs`, `tests/package.test.cjs`, `tests/pwa.test.cjs` |
-| RAW decoder worker | `raw-worker.mjs` and pinned `vendor/flashraw` runtime |
+| RAW decoder and high-precision render workers | `raw-worker.mjs`, `raw-render-worker.mjs`, `raw-processing.js` and pinned `vendor/flashraw` runtime |
 | Separate Windows shortcut installer | `install.ps1`, `install.cmd`, uninstall scripts and `start.cmd` |
 
 ## Development and publication
@@ -129,7 +129,7 @@ Physical iOS/Android installation, installed standalone windows, large-image mem
 
 ## Windows package boundary
 
-The hosted PWA is the recommended 0.3.13 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Installer source copies the worker/runtime, but its current `file://` launch may block module workers; use the hosted PWA for sensor RAW rendering until that desktop launch route is verified. No replacement ZIP or signed `.exe`/`.msi` has been produced.
+The hosted PWA is the recommended 0.3.14 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Installer source copies the worker/runtime, but its current `file://` launch may block module workers; use the hosted PWA for sensor RAW rendering until that desktop launch route is verified. No replacement ZIP or signed `.exe`/`.msi` has been produced.
 
 ## Rollback plan
 
@@ -139,27 +139,27 @@ The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser sho
 
 ## Current RAW release verification and rollback
 
-Version 0.3.13 adds FlashRaw 0.5.3, single-threaded in `raw-worker.mjs`, using recorded WB, standard generic tone, strict complete sensor output, and an 8-bit RGBA frame. The worker can be terminated by selecting a new file and has a 90-second deadline. TIFF metadata/preview parsing is best-effort. On sensor-decode failure a recognized embedded preview may be used and is labeled **RAW PREVIEW**. The worker and selected WASM/JS assets are included in the hash-verified offline service-worker inventory with both third-party licenses. FlashRaw is the only RAW runtime in production; LibRaw remains lab-only.
+Version 0.3.13 added FlashRaw 0.5.3 sensor decoding; version 0.3.14 added the selectable linear half-float path. Compatibility uses `tone: 'standard'` and returns RGBA8. High precision requests `linear-rgb-f16`, processes exposure and tonal edits in a worker, then converts to the 8-bit canvas used for display/export; sharpening remains after that conversion. This is not an apples-to-apples quality comparison: standard tone and the app's current high-precision display transform produce different starting brightness. The user's screenshots show Compatibility brighter. The latest deployment is `8621dd0`; the previous 0.3.13 path remains available as the compatibility mode and the rollback baseline. FlashRaw is the only RAW runtime in production; LibRaw remains lab-only.
 
-Acceptance still required on the deployed laptop and phone: D5100 NEF, representative ARW/CR2/CR3/DNG, full-size 100% detail, existing controls/crop/rotation/export, preview fallback, replacement-file cancellation, repeated loads, offline install/update and memory behavior. The existing camera-JPEG measurements do not mean Nikon-matched settings are implemented. Do not claim support for every extension/model from the picker list. App-specific tests/build and deployment are tracked in the release commit/Actions run after publishing.
+Continue validating on laptop and phone: D5100 NEF, representative ARW/CR2/CR3/DNG, full-size detail, controls/crop/rotation/export, preview fallback, replacement-file cancellation, repeated loads, offline install/update and memory behavior. Do not claim support for every extension/model from the picker list. Existing camera-JPEG and ViewNX measurements are private lab evidence and do not mean Nikon-matched settings are implemented in production.
 
 Rollback: revert only the FlashRaw integration commit and push the revert; Pages and the hash-verified service worker publish a complete prior asset set. No image, recipe or preset migration is added. The preintegration 0.3.12 baseline is tagged `raw-lab-baseline-0.3.12` at `63e34f234ff1cdd1cae085ecda08f9b36f70ca78`. Nikon coefficient-generator research is preserved and paused; resume the exact next task in [RAW_INDEPENDENT_NIKON.md](RAW_INDEPENDENT_NIKON.md).
 
 ## High-precision RAW refactor checkpoint
 
-The user wants shadow recovery to use as much RAW latitude as the source/decoder allows. Version 0.3.14 now has an initial linear half-float path and an 8-bit compatibility choice. The decoder's returned frame is kept in a render worker through exposure and tonal adjustment, then rendered into the ordinary 8-bit canvas. Sharpening remains post-conversion. Measure laptop and phone performance and peak memory before deployment. Details and remaining work are in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md).
+The user wants shadow recovery to use as much RAW latitude as the source/decoder allows. Version 0.3.14's linear half-float path and 8-bit compatibility choice are deployed. The RAW frame remains high precision through exposure and tonal adjustment, then renders to the ordinary 8-bit canvas; sharpening remains post-conversion. The user reports Compatibility is brighter. First align the initial camera/display rendering with the recorded-settings reference, without discarding the linear working data. Details and remaining work are in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md).
 
-The implementation is local and not deployed. Preserve 0.3.13 as the deployed baseline, keep the existing 8-bit route as fallback, avoid committing private image samples, and do not remove the fallback until export parity, mobile memory, laptop/phone, and offline acceptance pass.
+Keep the existing 8-bit route as fallback. Do not commit private image samples. The 0.3.13 route can be restored by reverting the high-precision feature commit; photo files and recipes need no migration.
 
 ## Next work, in priority order
 
-1. Verify and finish the local 0.3.14 high-precision RAW implementation in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md), preserving the 0.3.13 fallback and private-photo boundaries.
-2. Complete physical laptop/phone and offline acceptance for both quality modes before deployment; keep all source photos untouched and private.
-3. Revisit Nikon processing discovery from [the paused handoff](RAW_INDEPENDENT_NIKON.md) after the user accepts the generic RAW baseline. Existing D5100 RAW/JPEG and Nikon TIFF comparisons are complete; do not repeat their preparation.
-4. Strengthen recipe round trips, source identity and source-mismatch handling while retaining legacy format support.
-5. Validate installation, reopening, local-file editing, exports and updates on real Android/iOS devices and desktop standalone windows. Profile large images.
-6. Verify multi-window update consent, interrupted deployments, storage eviction and a deployed rollback.
-7. Decide the software license with the user. Verify the separate Windows installer if that distribution route is retained.
+1. Define a camera-as-shot rendering adapter that reads supported capture parameters and applies only settings whose processing is understood. Use the existing six original RAW/JPEG and ViewNX TIFF comparisons as the first fixed references; no per-image fitting. Keep unsupported settings visible as gaps.
+2. Align the High precision preview's default tone with the recorded-settings reference while preserving the linear working buffer for edits and highlight headroom. Do not add arbitrary brightness just to force visual parity.
+3. Extend reference coverage to Standard/Neutral, ADL off/on, varied white balance and higher ISO before claiming camera fidelity. Keep the generic Compatibility route available.
+4. Continue laptop/phone, export, offline and peak-memory acceptance for both RAW modes; keep source photos private and unchanged.
+5. Resume deeper ViewNX/Nikon processing research from [the independent handoff](RAW_INDEPENDENT_NIKON.md) only for unresolved rendering stages. The six-pair ViewNX export preparation and comparisons are complete; do not repeat them.
+6. Strengthen recipe round trips, source identity and source-mismatch handling; validate installed app updates and the Windows installer separately.
+7. Decide the software license with the user.
 
 Responsive/PWA delivery is implemented; physical-device validation remains. Full-resolution RAW development is the principal product gap.
 

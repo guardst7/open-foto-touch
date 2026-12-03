@@ -1,20 +1,20 @@
 # High precision RAW editing pipeline
 
-Status: initial implementation connected locally in 0.3.14; **not yet verified or deployed**. The deployed 0.3.13 render path remains the rollback baseline.
+Status: initial implementation deployed in 0.3.14. The 8-bit Compatibility mode remains available as the performance fallback and rollback route. The user reports that Compatibility is brighter than High precision; this is a tone-rendering mismatch between the paths, not a direct bit-depth comparison.
 
 
 ## User-selectable quality mode
 
 Expose a **RAW quality** selector in the image preview toolbar when a sensor-developed RAW photo is open:
 
-- **High precision** — the new linear high-precision pipeline; default once it is implemented and accepted.
+- **High precision** — FlashRaw linear half-float output with app-side adjustments; currently default.
 - **Compatibility (8-bit)** — the existing 0.3.13 rendering path, retained as an immediate performance/memory fallback.
 
 Changing the mode reprocesses the currently open RAW from its original selected file. It does not discard adjustment values, crop, rotation, history, or the source file. Keep this selector available even when adjustment Lock is on. Hide or disable it for JPEGs and embedded-preview fallback, since neither path is sensor-developed RAW and the setting would have no effect there. Show progress while switching and restore the prior mode if the new decode fails.
 
 Remember the user's last chosen mode on that device, while allowing the current photo's mode to be saved in the optional recipe field `rawQuality`. Existing recipes without that field continue to load and use the user's current default. Presets do not store processing quality. A future recipe version is not required for this optional v1 field; older clients safely ignore unknown fields.
 
-The selector is connected to both decode paths. High precision uses FlashRaw `linear-rgb-f16`; compatibility uses the original `rgba8` decode. High-precision output is processed in a dedicated worker with floating-point adjustment math and converted to RGBA8 only for the rendered canvas. Sharpening still uses the existing canvas stage after this conversion and should be moved into the high-precision renderer before claiming every operation remains high precision.
+The selector is connected to both decode paths. High precision uses FlashRaw `linear-rgb-f16`; compatibility uses `rgba8` with FlashRaw `standard` tone. High-precision output is processed in a dedicated worker with floating-point adjustment math and converted to RGBA8 for display/export canvas output. Sharpening still uses the existing canvas stage after this conversion. Because the modes currently use different tone rendering, their default brightness is not expected to match. Calibrate the camera/display baseline against the recorded-settings references before judging which mode is more faithful; do not compensate by applying an arbitrary brightness offset that may clip highlights.
 ## Goal
 
 Keep RAW development data at high precision through exposure and tonal adjustments. Quantize only when producing a screen preview or final JPEG. The important product outcome is useful shadow recovery without introducing avoidable banding, while retaining highlight headroom where the decoder provides it.
@@ -23,10 +23,9 @@ Keep RAW development data at high precision through exposure and tonal adjustmen
 
 ## Current loss points
 
-1. `raw-worker.mjs` requests FlashRaw `rgba8` with standard display tone.
-2. `app.js` wraps that byte buffer in `ImageData` and `ImageBitmap`.
-3. Existing adjustments use `CanvasRenderingContext2D.getImageData()`, whose ordinary canvas pixel path is 8-bit.
-4. Viewport transforms, sharpening, analysis and full-resolution export all pass through 2D canvases before JPEG encoding.
+1. Compatibility requests FlashRaw `rgba8` with standard display tone. High precision requests linear half-float and currently omits that standard display tone.
+2. High precision applies app-owned tone and user adjustments in linear working data, then encodes to RGBA8 for display.
+3. Existing sharpening, analysis and full-resolution export still pass through 2D canvases before JPEG encoding.
 
 Changing only step 1 to `rgb16` would still lose precision at step 2 or 3 and would not make the edits RAW-aware.
 
@@ -35,6 +34,7 @@ Changing only step 1 to `rgb16` would still lose precision at step 2 or 3 and wo
 ```text
 camera RAW
   -> FlashRaw sensor decode + demosaic / as-shot WB / camera-to-working-space
+  -> supported camera-as-shot rendering stage (recorded Picture Control/tone settings; implementation still pending)
   -> linear high-precision working buffer (float; headroom retained)
   -> non-destructive exposure, white balance, tone and detail operations
   -> crop / rotate / resample at working precision
@@ -59,12 +59,12 @@ JPEG inputs begin with only 8-bit source information. They should share the high
 
 Treat exposure as a linear-light multiplier before display encoding. Define the existing brightness, contrast, highlights, shadows, temperature/tint, saturation and sharpening behavior against the new working space. Keep slider ranges and recipe field names stable initially, but expect a documented behavior/version change because the current settings are tuned to 8-bit encoded values. Use camera white balance during RAW development; do not accidentally apply it twice. Keep sharpening late enough to operate on the edited image but before output quantization.
 
-Do not claim Nikon-matched rendering or native RAW-parameter editing. The generic decoder's white balance, matrices, tone and camera-profile support are decoder behavior, not Nikon Picture Control compatibility.
+Do not claim Nikon-matched rendering or native RAW-parameter editing. Existing six-pair measurements show recorded-settings ViewNX exports closer to the camera JPEG than FlashRaw standard, but not identical. Reading MakerNote values is only one part: map settings through a rendering adapter and validate against the existing references. The generic decoder's white balance, matrices, tone and camera-profile support are decoder behavior, not Nikon Picture Control compatibility. See [the ViewNX reference results](RAW_NIKON_RENDERING.md); do not repeat those six exports.
 
 ## Delivery stages and gates
 
-1. **Characterize and verify:** confirm the pinned FlashRaw 0.5.3 WASM build returns `Uint16Array` half-float linear RGB; inspect representative output range/metadata and profile a D5100 file on laptop and phone. The initial high-precision cap is 20 MP.
-2. **Complete high precision:** move sharpening before quantization, verify all controls and original comparison against synthetic frames and RAW/JPEG pairs, and profile worst-case peak memory. Full-frame work is off the main thread but can still take time; Compatibility is the escape hatch.
+1. **Camera baseline:** implement an app-owned adapter that reads supported recorded settings and declares which transforms are actually implemented. Use the existing six RAW/JPEG/ViewNX TIFF pairs for the first fixed comparison; no per-image fitting. Compatibility and High precision should share the declared as-shot baseline where possible.
+2. **Complete high precision:** align the initial display tone with the recorded-settings reference while keeping edits on the linear source, move sharpening before final quantization, verify controls and export against RAW/JPEG pairs, and profile peak memory. Compatibility is the escape hatch.
 3. **Export parity:** confirm the full-resolution export uses the same transformed precision frame, crop and rotation, with correct dimensions/orientation and bounded memory. Verify JPEG-input behavior remains unchanged.
 4. **Acceptance:** laptop and phone verify both modes, switching while edits/lock are active, settings/recipe persistence, offline worker assets, cancellation, unsupported RAW fallback, and that no source file is modified.
 5. **Release:** only after local automated checks, laptop/phone acceptance and offline worker asset verification. Keep the version bump and deploy through the normal GitHub Actions/Pages workflow.
@@ -76,7 +76,7 @@ Acceptance must demonstrate that increasing exposure/shadows uses the high-preci
 - Keep the current production path selectable as **Compatibility (8-bit)** until RAW preview and export parity pass, and afterward as the user-facing rollback mode.
 - Make no recipe schema migration in the first release. Keep existing setting keys/ranges; if changed visual semantics prove incompatible, add an explicit recipe version/migration rather than silently reinterpreting saved values.
 - Keep each delivery stage in a focused commit. To roll back a release, revert the high-precision integration commit (or the specific stage commits) in the local repository, push the revert, and verify Pages publishes the previous 0.3.13-compatible path. No source photo is modified; exports remain separate files.
-- Preserve 0.3.13 as the known deployed baseline. Do not remove its 8-bit fallback until the new path passes desktop, phone, offline and export checks.
+- The 8-bit Compatibility path remains in the deployed 0.3.14 app. Roll back the high-precision feature commit (`8621dd0`) to restore the preceding 0.3.13 path if needed; no photo or recipe migration is involved.
 
 ## Source references
 

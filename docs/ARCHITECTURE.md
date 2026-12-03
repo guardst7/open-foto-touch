@@ -76,7 +76,7 @@ Full-screen review first resets only the view to Fit and remembers the prior zoo
 
 Export uses `renderToCanvas()` without a size cap to process the entire decoded source, then applies the selected rotation before JPEG encoding. Zoom and pan do not affect export framing. The JPEG is encoded at quality 0.94, retained EXIF APP1 is reinserted with orientation normalized, and `<stem>_edited.jpg` is downloaded. For sensor-developed RAW inputs, dimensions follow FlashRaw's rendered frame; if the app used its embedded-preview fallback, export dimensions follow that preview. Original files are not overwritten.
 
-There is no high-bit-depth/scene-linear RAW processing, ICC-aware color management, lens correction or noise-reduction pipeline. Full-dimension export and sharpening allocate several canvas/pixel buffers on the main thread; large inputs can cause stalls or memory pressure.
+High precision keeps a linear half-float RAW frame through exposure and tonal edits, then converts to the 8-bit canvas used for preview/export; sharpening remains post-conversion. This is not a complete scene-linear pipeline through every operation, and the custom High precision display transform differs from Compatibility's FlashRaw `standard` tone. ICC-aware color management, camera-specific Picture Control/Active D-Lighting rendering, lens correction and noise reduction remain unimplemented. Full-dimension export and sharpening allocate several canvas/pixel buffers; large inputs can cause stalls or memory pressure.
 
 ## Recipe contract
 
