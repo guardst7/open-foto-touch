@@ -1,6 +1,6 @@
 # Developer handoff — Open Foto Touch
 
-Updated: 2026-12-02 · Current application version: **0.3.13**
+Updated: 2026-12-02 · Current application version: **0.3.14**
 
 ## Current state
 
@@ -12,7 +12,7 @@ Camera fidelity research: [the paired-reference results](RAW_CAMERA_REFERENCE.md
 
 RAW decoder comparison: [12-file LibRaw/FlashRaw comparison](RAW_COMPARISON.md) and [isolated harness instructions](../tools/raw-lab/README.md). FlashRaw led this limited evaluation and is now the initial app backend. Keep the private sample/report files outside Git.
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.13 adds a generic 8-bit RAW sensor-render path through FlashRaw, with an explicit embedded-preview fallback; it does not reproduce a camera's complete in-camera processing. It also includes Undo/Redo, lockable controls, collapsible desktop sidebars, full-screen review, source-resolution zoom, touch pinch/pan and 90° rotation.
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.14 adds a selectable initial high-precision linear half-float RAW path alongside the 8-bit compatibility path. It does not reproduce a camera's complete in-camera processing. It also includes Undo/Redo, lockable controls, collapsible desktop sidebars, full-screen review, source-resolution zoom, touch pinch/pan and 90° rotation. The high-precision refactor and remaining acceptance gates are documented in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md). Keep 0.3.13 as deployment rollback baseline until laptop/phone, export and offline checks pass.
 
 | Item | Current state |
 | --- | --- |
@@ -145,14 +145,21 @@ Acceptance still required on the deployed laptop and phone: D5100 NEF, represent
 
 Rollback: revert only the FlashRaw integration commit and push the revert; Pages and the hash-verified service worker publish a complete prior asset set. No image, recipe or preset migration is added. The preintegration 0.3.12 baseline is tagged `raw-lab-baseline-0.3.12` at `63e34f234ff1cdd1cae085ecda08f9b36f70ca78`. Nikon coefficient-generator research is preserved and paused; resume the exact next task in [RAW_INDEPENDENT_NIKON.md](RAW_INDEPENDENT_NIKON.md).
 
+## High-precision RAW refactor checkpoint
+
+The user wants shadow recovery to use as much RAW latitude as the source/decoder allows. Version 0.3.14 now has an initial linear half-float path and an 8-bit compatibility choice. The decoder's returned frame is kept in a render worker through exposure and tonal adjustment, then rendered into the ordinary 8-bit canvas. Sharpening remains post-conversion. Measure laptop and phone performance and peak memory before deployment. Details and remaining work are in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md).
+
+The implementation is local and not deployed. Preserve 0.3.13 as the deployed baseline, keep the existing 8-bit route as fallback, avoid committing private image samples, and do not remove the fallback until export parity, mobile memory, laptop/phone, and offline acceptance pass.
+
 ## Next work, in priority order
 
-1. Complete the integration verification and physical laptop/phone acceptance listed above. Keep all source photos untouched and private.
-2. Revisit Nikon processing discovery from [the paused handoff](RAW_INDEPENDENT_NIKON.md) after the user accepts the generic RAW baseline. Existing D5100 RAW/JPEG and Nikon TIFF comparisons are complete; do not repeat their preparation.
-3. Strengthen recipe round trips, source identity and source-mismatch handling while retaining legacy format support.
-4. Validate installation, reopening, local-file editing, exports and updates on real Android/iOS devices and desktop standalone windows. Profile large images.
-5. Verify multi-window update consent, interrupted deployments, storage eviction and a deployed rollback.
-6. Decide the software license with the user. Verify the separate Windows installer if that distribution route is retained.
+1. Verify and finish the local 0.3.14 high-precision RAW implementation in [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md), preserving the 0.3.13 fallback and private-photo boundaries.
+2. Complete physical laptop/phone and offline acceptance for both quality modes before deployment; keep all source photos untouched and private.
+3. Revisit Nikon processing discovery from [the paused handoff](RAW_INDEPENDENT_NIKON.md) after the user accepts the generic RAW baseline. Existing D5100 RAW/JPEG and Nikon TIFF comparisons are complete; do not repeat their preparation.
+4. Strengthen recipe round trips, source identity and source-mismatch handling while retaining legacy format support.
+5. Validate installation, reopening, local-file editing, exports and updates on real Android/iOS devices and desktop standalone windows. Profile large images.
+6. Verify multi-window update consent, interrupted deployments, storage eviction and a deployed rollback.
+7. Decide the software license with the user. Verify the separate Windows installer if that distribution route is retained.
 
 Responsive/PWA delivery is implemented; physical-device validation remains. Full-resolution RAW development is the principal product gap.
 

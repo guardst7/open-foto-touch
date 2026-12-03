@@ -14,8 +14,14 @@
     exposure: [-3, 3], brightness: [-100, 100], contrast: [-100, 100], highlights: [-100, 100], shadows: [-100, 100],
     temperature: [-100, 100], tint: [-100, 100], saturation: [-100, 100], sharpness: [0, 100]
   };
+  function readRawQualityPreference() {
+    try { return localStorage.getItem('open-foto-touch:raw-quality') === 'compatibility' ? 'compatibility' : 'high-precision'; }
+    catch (_) { return 'high-precision'; }
+  }
   const state = {
-    file: null, fileName: '', fileType: '', isRaw: false, rawSource: '', rawWorker: null, sourceImage: null,
+    file: null, fileName: '', fileType: '', isRaw: false, rawSource: '', rawWorker: null, sourceImage: null, rawPrecisionFrame: null,
+    rawQuality: readRawQualityPreference(),
+    rawAdjustedCanvas: null, rawAdjustedKey: '', rawRenderWorker: null, rawRenderRequestId: 0, rawRenderPending: new Map(),
     rawWorkerCancel: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
@@ -169,7 +175,7 @@
     }
   }
 
-  function decodeRaw(file) {
+  function decodeRaw(file, quality) {
     if (state.rawWorkerCancel) state.rawWorkerCancel();
     const worker = new Worker('raw-worker.mjs', { type: 'module' });
     state.rawWorker = worker;
@@ -188,25 +194,53 @@
       worker.onmessage = event => {
         const result = event.data;
         if (result.error) finish(new Error(result.error));
-        else if (result.width > 0 && result.height > 0 && result.data instanceof ArrayBuffer) finish(null, result);
+        else if (result.width > 0 && result.height > 0 && result.data instanceof ArrayBuffer && result.format) finish(null, result);
         else finish(new Error('RAW decoder returned an invalid image.'));
       };
-      worker.postMessage({ file });
+      worker.postMessage({ file, quality });
     });
   }
 
-  async function decodeRawImage(file, generation) {
-    const frame = await decodeRaw(file);
+  async function decodeRawImage(file, generation, quality) {
+    const frame = await decodeRaw(file, quality);
     if (generation !== state.loadGeneration) return null;
-    const pixels = new Uint8ClampedArray(frame.data);
-    const bitmap = await createImageBitmap(new ImageData(pixels, frame.width, frame.height));
+    if (frame.format === 'linear-rgb-f16') {
+      const renderer = new Worker('raw-render-worker.mjs', { type: 'module' });
+      const precisionFrame = { width: frame.width, height: frame.height };
+      const canvas = document.createElement('canvas'); canvas.width = frame.width; canvas.height = frame.height;
+      const initial = new Promise((resolve, reject) => {
+        const timeout = setTimeout(() => reject(new Error('High-precision RAW rendering timed out.')), 30000);
+        renderer.onerror = event => { clearTimeout(timeout); reject(new Error(event.message || 'High-precision renderer failed.')); };
+        renderer.onmessage = event => {
+          const result = event.data;
+          if (result.error || result.type === 'render-error') { clearTimeout(timeout); reject(new Error(result.error)); return; }
+          if (result.type !== 'rendered' || result.requestId !== 0) return;
+          clearTimeout(timeout);
+          canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(result.buffer), frame.width, frame.height), 0, 0);
+          resolve();
+        };
+        renderer.postMessage({ type: 'init', width: frame.width, height: frame.height, buffer: frame.data, settings: SETTINGS_DEFAULT, requestId: 0 }, [frame.data]);
+      });
+      try { await initial; }
+      catch (error) { renderer.terminate(); throw error; }
+      if (generation !== state.loadGeneration) { renderer.terminate(); return null; }
+      return { bitmap: canvas, precisionFrame, renderWorker: renderer };
+    }
+    const canvas = document.createElement('canvas'); canvas.width = frame.width; canvas.height = frame.height;
+    canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(frame.data), frame.width, frame.height), 0, 0);
+    const bitmap = await createImageBitmap(canvas);
     if (generation !== state.loadGeneration) { bitmap.close(); return null; }
-    return bitmap;
+    return { bitmap, precisionFrame: null, renderWorker: null };
   }
 
-  async function loadFile(file) {
+  async function loadFile(file, options = {}) {
     if (!file) return;
     if (state.rawWorkerCancel) state.rawWorkerCancel();
+    if (state.rawRenderWorker) {
+      state.rawRenderWorker.terminate(); state.rawRenderWorker = null;
+      for (const pending of state.rawRenderPending.values()) pending.reject(new Error('RAW render was cancelled.'));
+      state.rawRenderPending.clear();
+    }
     const generation = ++state.loadGeneration;
     setStatus('Opening photo…');
     $('fileName').textContent = file.name;
@@ -214,7 +248,8 @@
       const ext = (file.name.split('.').pop() || '').toLowerCase();
       const rawTypes = ['nef','nrw','dng','arw','sr2','srf','arq','cr2','cr3','crw','raf','rw2','rwl','orf','ori','pef','srw','mrw'];
       const isRaw = rawTypes.includes(ext);
-      let parsed, previewBytes = null, rawFallback = '';
+      let parsed, previewBytes = null, rawFallback = '', precisionFrame = null, renderWorker = null;
+      const quality = options.quality || state.rawQuality;
       if (isRaw) {
         const arrayBuffer = await file.arrayBuffer();
         if (generation !== state.loadGeneration) return;
@@ -245,13 +280,31 @@
       if (isRaw) {
         setStatus('Developing RAW…');
         try {
-          image = await decodeRawImage(file, generation);
-          if (!image) return;
+          const decoded = await decodeRawImage(file, generation, quality);
+          if (!decoded) return;
+          image = decoded.bitmap;
+          precisionFrame = decoded.precisionFrame;
+          renderWorker = decoded.renderWorker;
         } catch (error) {
           if (generation !== state.loadGeneration) return;
-          if (!previewBytes) throw error;
-          rawFallback = error.message || 'Sensor decoding was unavailable.';
-          image = await decodeJpeg(previewBytes);
+          if (quality === 'high-precision') {
+            try {
+              const decoded = await decodeRawImage(file, generation, 'compatibility');
+              if (!decoded) return;
+              image = decoded.bitmap;
+              renderWorker = decoded.renderWorker;
+              options = { ...options, quality: 'compatibility' };
+              rawFallback = 'High precision was unavailable; using Compatibility (8-bit).';
+            } catch (_) {
+              if (!previewBytes) throw error;
+              rawFallback = error.message || 'Sensor decoding was unavailable.';
+              image = await decodeJpeg(previewBytes);
+            }
+          } else {
+            if (!previewBytes) throw error;
+            rawFallback = error.message || 'Sensor decoding was unavailable.';
+            image = await decodeJpeg(previewBytes);
+          }
         }
       } else image = await decodeJpeg(previewBytes);
       if (generation !== state.loadGeneration) { if (image.close) image.close(); return; }
@@ -261,25 +314,47 @@
       state.fileName = file.name;
       state.fileType = ext.toUpperCase();
       state.isRaw = isRaw;
-      state.rawSource = isRaw ? (rawFallback ? 'embedded-preview' : 'sensor') : '';
+      state.rawSource = isRaw ? (rawFallback && !rawFallback.startsWith('High precision') ? 'embedded-preview' : 'sensor') : '';
+      state.rawPrecisionFrame = state.rawSource === 'sensor' ? precisionFrame : null;
+      state.rawQuality = state.rawPrecisionFrame ? (options.quality || quality) : 'compatibility';
+      try { localStorage.setItem('open-foto-touch:raw-quality', state.rawQuality); } catch (_) {}
+      state.rawAdjustedCanvas = null; state.rawAdjustedKey = '';
       state.sourceImage = image;
+      state.rawRenderWorker = renderWorker;
+      state.rawRenderRequestId = 0; state.rawRenderPending.clear();
+      if (renderWorker) {
+        state.rawAdjustedCanvas = image;
+        state.rawAdjustedKey = JSON.stringify(SETTINGS_DEFAULT);
+        renderWorker.onmessage = handleRawRenderMessage;
+        renderWorker.onerror = event => {
+          for (const pending of state.rawRenderPending.values()) pending.reject(new Error(event.message || 'High-precision renderer failed.'));
+          state.rawRenderPending.clear();
+          showToast(event.message || 'High-precision renderer failed. Choose Compatibility (8-bit).', 'error');
+        };
+      }
       state.parsed = parsed;
       state.exifSegment = parsed.exifSegment || null;
-      state.settings = { ...SETTINGS_DEFAULT };
+      state.settings = options.preserve?.settings ? { ...options.preserve.settings } : { ...SETTINGS_DEFAULT };
       state.showOriginal = false;
       state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
       clearEditHistory();
+      if (options.preserve) {
+        state.rotation = options.preserve.rotation; state.crop = { ...options.preserve.crop };
+        state.zoom = options.preserve.zoom; state.panX = options.preserve.panX; state.panY = options.preserve.panY;
+      }
       syncControls();
       renderLoadedState(file);
+      updateRawQualityControl();
+      if (rawFallback.startsWith('High precision')) showToast(rawFallback);
       renderPreview();
       setEnabled(true);
-      setStatus(isRaw ? (rawFallback ? 'RAW preview opened' : 'RAW developed') : 'JPEG opened');
-      showToast(isRaw ? (rawFallback ? 'Using embedded preview; sensor development was unavailable.' : 'RAW developed') : 'Photo opened');
+      setStatus(isRaw ? (state.rawSource === 'sensor' ? 'RAW developed' : 'RAW preview opened') : 'JPEG opened');
+      if (!rawFallback.startsWith('High precision')) showToast(isRaw ? (state.rawSource === 'sensor' ? 'RAW developed' : 'Using embedded preview; sensor development was unavailable.') : 'Photo opened');
     } catch (error) {
       if (generation !== state.loadGeneration) return;
       setStatus('Could not open photo');
       showToast(error && error.message ? error.message : 'The file could not be opened.', 'error');
-      $('fileName').textContent = 'No photo selected';
+      if (!options.preserve) $('fileName').textContent = 'No photo selected';
       throw error;
     }
   }
@@ -337,6 +412,71 @@
     }
   }
 
+  function updateRawQualityControl() {
+    const available = state.isRaw && state.rawSource === 'sensor';
+    $('rawQualityWrap').classList.toggle('hidden', !available);
+    $('rawQualityControl').value = state.rawQuality;
+  }
+
+  async function changeRawQuality(quality) {
+    if (!state.file || !state.isRaw || state.rawSource !== 'sensor' || !['high-precision', 'compatibility'].includes(quality) || quality === state.rawQuality) return;
+    commitHistoryTransaction();
+    const preserve = {
+      settings: { ...state.settings }, rotation: state.rotation, crop: { ...state.crop },
+      undoStack: state.undoStack.slice(), redoStack: state.redoStack.slice(), zoom: state.zoom, panX: state.panX, panY: state.panY
+    };
+    const file = state.file;
+    setStatus(`Switching RAW quality to ${quality === 'high-precision' ? 'High precision' : 'Compatibility (8-bit)'}…`);
+    try {
+      await loadFile(file, { quality, preserve });
+      state.undoStack = preserve.undoStack; state.redoStack = preserve.redoStack;
+      state.zoom = preserve.zoom; state.panX = preserve.panX; state.panY = preserve.panY;
+      syncHistoryButtons(); renderPreview();
+      showToast(`RAW quality: ${quality === 'high-precision' ? 'High precision' : 'Compatibility (8-bit)'}`);
+    } catch (error) {
+      $('rawQualityControl').value = state.rawQuality;
+      showToast(error.message || 'Could not switch RAW quality.', 'error');
+    }
+  }
+
+  function rawPrecisionCanvas(settings) {
+    if (!state.rawPrecisionFrame) return null;
+    if (JSON.stringify(settings) === JSON.stringify(SETTINGS_DEFAULT)) return state.sourceImage;
+    const key = JSON.stringify(settings);
+    if (state.rawAdjustedCanvas && state.rawAdjustedKey === key) return state.rawAdjustedCanvas;
+    requestRawRender(settings).catch(() => {});
+    return state.rawAdjustedCanvas || state.sourceImage;
+  }
+
+  function requestRawRender(settings) {
+    const key = JSON.stringify(settings);
+    if (!state.rawPrecisionFrame || !state.rawRenderWorker || state.rawAdjustedKey === key) return Promise.resolve();
+    for (const pending of state.rawRenderPending.values()) if (pending.key === key) return pending.promise;
+    const requestId = ++state.rawRenderRequestId;
+    let resolve, reject;
+    const promise = new Promise((done, fail) => { resolve = done; reject = fail; });
+    state.rawRenderPending.set(requestId, { key, promise, resolve, reject });
+    state.rawRenderWorker.postMessage({ type: 'render', requestId, settings });
+    return promise;
+  }
+
+  function handleRawRenderMessage(event) {
+    const result = event.data;
+    const pending = state.rawRenderPending.get(result.requestId);
+    if (!pending) return;
+    state.rawRenderPending.delete(result.requestId);
+    if (result.type === 'rendered' && result.requestId === state.rawRenderRequestId) {
+      const canvas = document.createElement('canvas'); canvas.width = result.width; canvas.height = result.height;
+      canvas.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(result.buffer), result.width, result.height), 0, 0);
+      state.rawAdjustedCanvas = canvas; state.rawAdjustedKey = pending.key;
+      renderPreview();
+      pending.resolve();
+    } else if (result.type === 'render-error') {
+      const error = new Error(result.error || 'High-precision rendering failed.');
+      pending.reject(error); showToast(error.message, 'error');
+    } else pending.resolve();
+  }
+
   function applyAdjustments(imageData, settings) {
     return OpenFotoTouchCore.adjustPixels(imageData, settings);
   }
@@ -374,6 +514,8 @@
   }
 
   function renderToCanvas(image, settings, maxDimension) {
+    const highPrecision = image === state.sourceImage && !!state.rawPrecisionFrame;
+    if (highPrecision) image = rawPrecisionCanvas(settings);
     const srcW = image.width || image.naturalWidth;
     const srcH = image.height || image.naturalHeight;
     const scale = maxDimension ? Math.min(1, maxDimension / Math.max(srcW, srcH)) : 1;
@@ -385,7 +527,7 @@
     ctx.imageSmoothingEnabled = true;
     ctx.imageSmoothingQuality = 'high';
     ctx.drawImage(image, 0, 0, width, height);
-    applyCanvasAdjustments(canvas, settings, 1.1);
+    applyCanvasAdjustments(canvas, highPrecision ? { ...SETTINGS_DEFAULT, sharpness: settings.sharpness } : settings, 1.1);
     const g = OpenFotoCrop.geometry(canvas,state.rotation,state.crop);
     const output = document.createElement('canvas');
     output.width = Math.max(1,Math.round(g.outputW)); output.height = Math.max(1,Math.round(g.outputH));
@@ -472,9 +614,10 @@
     ctx.translate((metrics.width / 2 + view.panX) * dpr, (metrics.height / 2 + view.panY) * dpr);
     ctx.scale(scale, scale);
     ctx.beginPath(); ctx.rect(-metrics.imageW/2,-metrics.imageH/2,metrics.imageW,metrics.imageH); ctx.clip();
-    OpenFotoCrop.draw(ctx,state.sourceImage,state.rotation,state.crop);
+    const highPrecision = !!state.rawPrecisionFrame;
+    OpenFotoCrop.draw(ctx, highPrecision ? rawPrecisionCanvas(settings) : state.sourceImage,state.rotation,state.crop);
     ctx.restore();
-    applyCanvasAdjustments(canvas, settings, 1.1 * scale);
+    applyCanvasAdjustments(canvas, highPrecision ? { ...SETTINGS_DEFAULT, sharpness: settings.sharpness } : settings, 1.1 * scale);
   }
 
   let analysisCache=null;
@@ -712,6 +855,7 @@
     $('exportBtn').disabled = true;
     $('exportBottomBtn').disabled = true;
     try {
+      if (state.rawPrecisionFrame) await requestRawRender(state.settings);
       // Full dimensions of the source JPEG or the NEF's embedded preview.
       let canvas = renderToCanvas(state.sourceImage, state.settings, 0);
       if(canvas.width!==options.width || canvas.height!==options.height) {
@@ -739,9 +883,10 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.13', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.14', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
-      savedAt: new Date().toISOString(), settings: { ...state.settings }
+      savedAt: new Date().toISOString(), settings: { ...state.settings },
+      ...(state.isRaw && state.rawSource === 'sensor' ? { rawQuality: state.rawQuality } : {})
     };
     const stem = state.fileName.replace(/\.[^.]+$/, '') || 'photo';
     downloadBlob(new Blob([JSON.stringify(recipe, null, 2)], { type: 'application/json' }), `${stem}.rpd.json`);
@@ -757,6 +902,9 @@
         throw new Error('This is not a supported Open Foto Touch recipe.');
       }
       if (state.adjustmentsLocked) return;
+      if (state.isRaw && state.rawSource === 'sensor' && ['high-precision', 'compatibility'].includes(recipe.rawQuality)) {
+        await changeRawQuality(recipe.rawQuality);
+      }
       recordEdit(() => {
         for (const key of Object.keys(SETTINGS_DEFAULT)) {
           if (key === 'pictureControl') {
@@ -1000,6 +1148,7 @@
     }
   });
   $('loadRecipeBtn').addEventListener('click', () => $('recipeInput').click());
+  $('rawQualityControl').addEventListener('change', event => changeRawQuality(event.target.value));
   $('recipeInput').addEventListener('change', async e => { const f = e.target.files && e.target.files[0]; if (f) await loadRecipeFile(f); e.target.value = ''; });
   for (const key of Object.keys(LIMITS)) {
     const control = $(key);

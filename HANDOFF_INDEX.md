@@ -4,7 +4,7 @@ Updated: 2026-12-02
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
-**Active RAW milestone:** use the integrated FlashRaw 0.5.3 sensor-render path, then accept it on laptop/phone. See [integration behavior and remaining gates](docs/RAW_COMPARISON.md). The implementation is generic and 8-bit; it is not camera-matched Nikon rendering.
+**Active RAW milestone:** verify the local 0.3.14 High precision / Compatibility (8-bit) rendering paths on laptop and phone before deployment. See [high-precision pipeline and remaining gates](docs/HIGH_PRECISION_RAW_PIPELINE.md) and [integration evidence](docs/RAW_COMPARISON.md). This implementation is generic and is not camera-matched Nikon rendering.
 
 **Paused Nikon research handoff:** [independent processing findings and exact next steps](docs/RAW_INDEPENDENT_NIKON.md). Custom-curve evaluation, profile selection, and one native coefficient-generator probe are preserved. Resume after the generic app baseline is accepted; do not repeat completed comparisons or SDK discussions.
 

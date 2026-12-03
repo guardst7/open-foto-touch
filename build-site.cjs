@@ -4,7 +4,7 @@ const { createHash } = require('node:crypto');
 
 const root = __dirname;
 const hash = bytes => createHash('sha256').update(bytes).digest('hex');
-const sources = ['index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'shortcuts.js', 'app.js', 'raw-worker.mjs', 'vendor/flashraw/browser.js', 'vendor/flashraw/core.js', 'vendor/flashraw/errors.js', 'vendor/flashraw/threads.js', 'vendor/flashraw/flashraw_bindgen.js', 'vendor/flashraw/flashraw_simd.wasm', 'vendor/flashraw/flashraw.wasm', 'vendor/flashraw/LICENSE-MIT', 'vendor/flashraw/LICENSE-APACHE', 'vendor/flashraw/README.md', 'pwa.js', 'pwa.css', 'manifest.webmanifest',
+const sources = ['index.html', 'core.js', 'crop.js', 'export-options.js', 'image-analysis.js', 'presets.js', 'white-balance.js', 'preview-gestures.js', 'shortcuts.js', 'app.js', 'raw-processing.js', 'raw-worker.mjs', 'raw-render-worker.mjs', 'vendor/flashraw/browser.js', 'vendor/flashraw/core.js', 'vendor/flashraw/errors.js', 'vendor/flashraw/threads.js', 'vendor/flashraw/flashraw_bindgen.js', 'vendor/flashraw/flashraw_simd.wasm', 'vendor/flashraw/flashraw.wasm', 'vendor/flashraw/LICENSE-MIT', 'vendor/flashraw/LICENSE-APACHE', 'vendor/flashraw/README.md', 'pwa.js', 'pwa.css', 'manifest.webmanifest',
   'icon-192.png', 'icon-512.png', 'apple-touch-icon.png', 'assets/open-foto-touch.svg'];
 
 function build(output = path.join(root, '_site')) {

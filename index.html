@@ -26,7 +26,7 @@
   <header class="topbar">
     <div class="brand">
       <div class="brand-mark" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.5"><circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="3.5"/><path d="M12 3.5v5M20.5 12h-5M12 20.5v-5M3.5 12h5"/></svg></div>
-      <div><div class="brand-name">OPEN FOTO TOUCH</div><div class="brand-sub">FAST PHOTO EDITOR · VERSION 0.3.13</div></div>
+      <div><div class="brand-name">OPEN FOTO TOUCH</div><div class="brand-sub">FAST PHOTO EDITOR · VERSION 0.3.14</div></div>
     </div>
     <div class="top-actions">
       <button class="btn" id="openBtn" title="Open a JPEG or compatible RAW file"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8"><path d="M3 7.5A1.5 1.5 0 0 1 4.5 6H10l2 2h7.5A1.5 1.5 0 0 1 21 9.5v9a1.5 1.5 0 0 1-1.5 1.5h-15A1.5 1.5 0 0 1 3 18.5z"/><path d="M3 10h18"/></svg>Open photo</button>
@@ -69,7 +69,7 @@
 
     <section class="stage">
       <div class="stage-head">
-        <span class="stage-label">Image preview</span><span id="stageStatus" class="stage-status hidden">JPEG</span><span class="stage-fill"></span>
+        <span class="stage-label">Image preview</span><label id="rawQualityWrap" class="raw-quality-wrap hidden">RAW quality<select id="rawQualityControl" aria-label="RAW processing quality"><option value="high-precision">High precision</option><option value="compatibility">Compatibility (8-bit)</option></select></label><span id="stageStatus" class="stage-status hidden">JPEG</span><span class="stage-fill"></span>
         <div class="zoom-tools" role="group" aria-label="Preview zoom">
           <button class="btn" id="zoomOutBtn" type="button" aria-label="Zoom out" title="Zoom out" disabled>−</button>
           <output id="zoomValue" aria-live="polite">Fit</output>
@@ -158,6 +158,7 @@
 <script src="white-balance.js"></script>
 <script src="preview-gestures.js"></script>
 <script src="shortcuts.js"></script>
+<script src="raw-processing.js"></script>
 <script src="app.js"></script>
 <script src="pwa.js"></script>
 </body>

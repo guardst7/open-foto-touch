@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-02 · Describes implemented version **0.3.13**
+Updated: 2026-12-02 · Describes implemented version **0.3.14**
 
 ## System boundary
 
@@ -35,7 +35,9 @@ Independent processing research now includes portable custom-curve and profile-c
 | `pwa.css` | Responsive overrides and install/update presentation. |
 | `core.js` | Browser/CommonJS `OpenFotoTouchCore`: TIFF/EXIF and selected Nikon MakerNote parsing, preview extraction, JPEG EXIF helpers and pixel transforms. |
 | `app.js` | DOM events, editing state, file handling, RAW worker lifecycle, viewport preview/export, metadata display cleanup, sharpening, rotation, fullscreen and recipes. |
-| `raw-worker.mjs` | Terminable RAW decoding worker; rejects incomplete/preview output and transfers one decoded RGBA buffer to the UI. |
+| `raw-worker.mjs` | Terminable RAW decoding worker; returns either compatibility RGBA8 or linear RGB half-float and rejects incomplete/preview output. |
+| `raw-render-worker.mjs` | Retains the transferred half-float RAW frame and applies per-edit render requests off the main thread. |
+| `raw-processing.js` | Converts FlashRaw linear half-float to display RGBA8 after floating-point exposure/tone adjustments. |
 | `vendor/flashraw/` | Pinned FlashRaw 0.5.3 browser runtime, SIMD/scalar WASM and redistribution licenses. No LibRaw package is in the production build. |
 | `pwa.js` | Install events/guidance, worker registration, offline status and consent-based reload. |
 | Manifest and icons | App identity, relative scope/start URL, standalone display, theme and installation images. |
@@ -52,11 +54,11 @@ Independent processing research now includes portable custom-curve and profile-c
 
 1. JPEG: read available EXIF with `parseJpegMetadata()` and decode with browser image APIs.
 2. Supported RAW extensions: attempt TIFF metadata/preview extraction where the current parser recognizes the container. The parser's embedded preview is retained only as a fallback.
-3. Send the original `File` to a module worker. FlashRaw 0.5.3 is initialized single-threaded, uses the SIMD WASM where supported (scalar otherwise), and decodes with strict corruption handling. The worker rejects preview-source/incomplete frames and returns an 8-bit RGBA sensor-derived render.
-4. The page creates an `ImageBitmap` from the transferred frame and feeds it to the same crop, adjustment, zoom, analysis and JPEG-export path as other images. A generation counter prevents stale selections replacing a newer file; replacing an active load terminates its worker. Decoding has a 90-second deadline.
+3. Send the original `File` to a module worker. FlashRaw 0.5.3 is initialized single-threaded, uses SIMD WASM where supported (scalar otherwise), and decodes with strict corruption handling. High precision requests `linear-rgb-f16`; Compatibility requests the prior `rgba8` standard-tone output. The worker rejects preview-source/incomplete frames and caps high-precision input at 20 megapixels.
+4. In high-precision mode, `raw-render-worker.mjs` retains the transferred half-float frame. `raw-processing.js` applies exposure and tonal controls in floating point and sends display RGBA8 results to the page; the main thread remains available for interaction. Compatibility continues through the original canvas adjustment path. Sharpening remains a post-conversion canvas operation. The user can switch modes from the preview toolbar; switching reopens the same file and preserves settings, crop, rotation, zoom and undo/redo. If high-precision decode fails, the app retries compatibility before using a labeled embedded-preview fallback. Decoding has a 90-second deadline.
 5. If RAW development fails but the TIFF parser found a valid preview, open that preview and explicitly label it **RAW PREVIEW**. Otherwise show the decoder error. Do not silently call a preview sensor output.
 
-The `isRaw` state distinguishes RAW inputs; format extensions come from FlashRaw's broader parser support and do not promise compatibility with every model/encoding. This first integration is not a high-bit-depth pipeline. RAW output starts as 8-bit RGBA, with generic rendering controls; it does not reproduce manufacturer processing. Keep the embedded-JPEG fallback distinct in status and source hints.
+The `isRaw` state distinguishes RAW inputs; format extensions come from FlashRaw's broader parser support and do not promise compatibility with every model/encoding. High precision retains linear half-float RGB through exposure/tone adjustments, then converts to 8-bit RGBA for canvases and JPEG. It is not sensor-mosaic editing and does not reproduce manufacturer processing. The explicit Compatibility mode is the original 8-bit route. Keep the embedded-JPEG fallback distinct. See [HIGH_PRECISION_RAW_PIPELINE.md](HIGH_PRECISION_RAW_PIPELINE.md) for remaining precision, memory and performance limitations.
 
 The UI uses generic RAW wording. It does not describe the current internal embedded-JPEG path. Photo details pass through `removeManufacturerNames()` before rendering: common manufacturer names are removed from labels and values, while useful model identifiers and technical camera fields are retained. MakerNote field names are normalized the same way, so entries such as ISO remain readable and MakerNote version is preserved. The parser and export metadata are not modified.
 
@@ -84,7 +86,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.13",
+  "appVersion": "0.3.14",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",

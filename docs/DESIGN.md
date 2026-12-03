@@ -1,12 +1,12 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-02 · Describes implemented version **0.3.13**
+Updated: 2026-12-02 · Describes implemented version **0.3.14**
 
 ## Purpose and principles
 
 **Open Foto Touch — Fast Photo Editor** helps people make everyday photo corrections quickly, using a small set of controls and local file processing. The primary flow is **open a photo, adjust, then export a new JPEG or save a recipe**.
 
-The original specialist use case is a Nikon D5100 workflow. Version 0.3.13 adds a generic sensor-derived RAW baseline. It does not reproduce vendor-specific in-camera rendering; clearly distinguish full sensor output from the embedded-preview fallback.
+The original specialist use case is a Nikon D5100 workflow. Version 0.3.14 adds a generic sensor-derived RAW path with a High precision linear half-float mode and an 8-bit compatibility mode. It does not reproduce vendor-specific in-camera rendering; clearly distinguish full sensor output from the embedded-preview fallback.
 
 - Preserve the exact name and tagline; favor a focused editor over feature accumulation.
 - Preserve originals and make saving explicit.

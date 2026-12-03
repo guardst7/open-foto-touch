@@ -1,11 +1,11 @@
 # Open Foto Touch
 
 **Fast Photo Editor**  
-Version 0.3.13 · Free-to-use project · Local-first browser application
+Version 0.3.14 · Free-to-use project · Local-first browser application
 
 Open Foto Touch is intended to be a small, fast, straightforward photo editor for everyday corrections. The goal is to make common adjustments easy to find and quick to use, without the complexity and feature bloat of large creative suites.
 
-[Open the app](https://guardst7.github.io/open-foto-touch/) in Chrome, Edge or Safari. Version 0.3.13 adds initial sensor-derived RAW rendering through FlashRaw, in addition to Undo/Redo, press-and-hold comparison, adjustment Lock, collapsible desktop sidebars, full-screen photo review, source-pixel zoom, touch pinch/pan and 90° rotation. Photos are processed on your device.
+[Open the app](https://guardst7.github.io/open-foto-touch/) in Chrome, Edge or Safari. Version 0.3.14 adds selectable high-precision linear RAW editing alongside the original 8-bit compatibility mode, in addition to Undo/Redo, press-and-hold comparison, adjustment Lock, collapsible desktop sidebars, full-screen photo review, source-pixel zoom, touch pinch/pan and 90° rotation. Photos are processed on your device.
 
 ## Install the web app
 
@@ -15,18 +15,18 @@ Open Foto Touch is intended to be a small, fast, straightforward photo editor fo
 - Edits are held in memory. Export your photo and save a recipe before closing or updating; the app does not automatically save photos or recipes.
 - New releases wait while the app is open. Save your work, then select **Update app** and confirm the reload, or close all app windows and reopen. Browser storage eviction/clearing may require another online visit.
 
-The existing script-based Windows installer ZIP remains the older 0.3.0 desktop package. Installing the hosted web app is the recommended way to use 0.3.13.
+The existing script-based Windows installer ZIP remains the older 0.3.0 desktop package. Installing the hosted web app is the recommended way to use 0.3.14.
 
 The separate Windows `file://` launcher may block module workers in some browsers. Use the hosted PWA for sensor-derived RAW editing until that launch path is verified.
 
 ## Important RAW limitation — read before using NEF files
 
-**Version 0.3.13 adds a generic RAW baseline, not camera-matched RAW development.** It renders sensor data with FlashRaw for supported files, then applies Open Foto Touch edits to that rendered image. The old embedded-preview route remains available only as a clearly labeled fallback.
+**Version 0.3.14 adds a generic RAW baseline, not camera-matched RAW development.** For supported files, choose **High precision** to retain a linear half-float RGB frame through exposure and tonal edits, or **Compatibility (8-bit)** for the previous rendering path. High precision can use considerably more memory and processing time; the app limits it to 20 megapixels and automatically retries the 8-bit sensor render if high-precision decoding fails. The final screen/JPEG canvas is 8-bit, and sharpening currently runs at that output stage. The embedded-preview route remains available only as a clearly labeled fallback.
 
 - Supported input extensions currently offered by the file picker are `.jpg`, `.jpeg`, `.nef`, `.nrw`, `.dng`, `.arw`, `.sr2`, `.srf`, `.arq`, `.cr2`, `.cr3`, `.crw`, `.raf`, `.rw2`, `.rwl`, `.orf`, `.ori`, `.pef`, `.srw` and `.mrw`. Actual compatibility varies by camera model, compression and file variant; this first release has not been validated across every listed format.
-- RAW rendering uses FlashRaw 0.5.3 with recorded white balance, generic standard tone, no noise reduction and automatic demosaicing. It does not reproduce camera Picture Controls, sharpening, noise reduction or Active D-Lighting. A brighter or more pleasing render is not proof of a more faithful camera match.
+- RAW rendering uses FlashRaw 0.5.3 with recorded white balance, no noise reduction and automatic demosaicing. It does not reproduce camera Picture Controls, noise reduction or Active D-Lighting. A brighter or more pleasing render is not proof of a more faithful camera match.
 - If sensor decoding fails and a recognizable embedded JPEG is available, the app opens that image and labels it **RAW PREVIEW**. The preview has lower resolution and is not sensor development.
-- RAW export dimensions follow the decoded frame. The initial rendered frame is 8-bit RGBA, so this prototype is not a high-bit-depth editing pipeline.
+- The Compatibility (8-bit) mode starts with 8-bit RGBA. High precision begins with FlashRaw linear RGB half-float and keeps exposure and tonal math in floating point until screen/export rasterization; sharpening and final JPEG encoding are still 8-bit stages.
 - The app may show available EXIF/MakerNote details, but camera-recorded values are not applied as development parameters unless specifically implemented.
 - Saved `.rpd.json` files are Open Foto Touch adjustment recipes. They are not Nikon `NKSC_PARAM` files and cannot be opened as Nikon-native development edits in ViewNX-i or NX Studio.
 - Original JPEG and RAW source files are not overwritten. Export creates a separate JPEG.

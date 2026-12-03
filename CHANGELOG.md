@@ -1,5 +1,13 @@
 # Changelog
 
+## 0.3.14 — 2026-12-02
+
+- Adds a RAW quality selector with High precision (FlashRaw linear RGB half-float) and Compatibility (8-bit) rendering modes.
+- Applies exposure and tonal adjustments to the linear half-float frame before conversion to the 8-bit screen/JPEG canvas. The current sharpening stage still runs after conversion.
+- Remembers the selected mode on the device and stores it as an optional `rawQuality` field in version 1 recipes.
+- Automatically retries the 8-bit sensor-render path if high-precision decode fails; embedded-preview fallback remains labeled.
+- Caps high-precision input at 20 megapixels to limit memory pressure. Half-float adjustment rendering runs in a separate worker so the controls remain responsive.
+
 ## 0.3.13 — 2026-12-02
 
 - Adds an initial FlashRaw-based, full-resolution sensor render for supported RAW camera files, developed in a terminable single-threaded worker.
