@@ -1,14 +1,16 @@
-# Open Foto Touch 0.3.12 — handoff index
+# Open Foto Touch 0.3.13 — handoff index
 
 Updated: 2026-12-02
 
 Start with [the developer handoff](docs/DEVELOPER_HANDOFF.md) for the current release, verification boundaries, local Git workflow and next work.
 
-**Resume active RAW work here:** [independent Nikon processing findings, preserved code and exact next investigation](docs/RAW_INDEPENDENT_NIKON.md). The current goal is an independent implementation using installed Nikon code as a reference. Custom curve evaluation and profile classification are validated; built-in Vivid rendering remains incomplete. This supersedes the earlier proposed DLL bridge/SDK route as the next task.
+**Active RAW milestone:** use the integrated FlashRaw 0.5.3 sensor-render path, then accept it on laptop/phone. See [integration behavior and remaining gates](docs/RAW_COMPARISON.md). The implementation is generic and 8-bit; it is not camera-matched Nikon rendering.
+
+**Paused Nikon research handoff:** [independent processing findings and exact next steps](docs/RAW_INDEPENDENT_NIKON.md). Custom-curve evaluation, profile selection, and one native coefficient-generator probe are preserved. Resume after the generic app baseline is accepted; do not repeat completed comparisons or SDK discussions.
 
 RAW work: [discovery, local sensor-decode evidence and staged rollback plan](docs/RAW_DISCOVERY.md). This research does not change the production editor.
 
-RAW comparison: [12-file laptop results, FlashRaw preference and remaining integration gates](docs/RAW_COMPARISON.md), with a reproducible [isolated decoder harness](tools/raw-lab/README.md). Both engines matched every tested sensor sample; FlashRaw leads for the next opt-in prototype. No decoder is integrated or deployed yet.
+RAW comparison: [12-file laptop results, six camera-JPEG comparisons and integration status](docs/RAW_COMPARISON.md), with a reproducible [isolated decoder harness](tools/raw-lab/README.md). Both engines matched tested sensor samples; FlashRaw is used in the initial app baseline while LibRaw remains available in the isolated lab.
 
 Camera fidelity: [six RAW+camera-JPEG comparisons and recorded-setting audit](docs/RAW_CAMERA_REFERENCE.md). The acceptance target is the camera's as-shot rendering. Neither generic renderer is accepted as a complete Nikon Vivid implementation.
 

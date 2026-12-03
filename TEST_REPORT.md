@@ -1,3 +1,16 @@
+# Web app verification — Open Foto Touch 0.3.13
+
+Date: 2026-12-02
+
+- `npm test`: **57 passed, 0 failed**, including source checks for strict sensor-only FlashRaw output, bundled runtime licenses and offline worker/WASM assets.
+- `npm run check`: passed, including the new module worker.
+- `npm run build`: generated local build release `4d35375f26c17ac7d0ee` with **28 hash-verified offline assets**.
+- The FlashRaw 0.5.3 worker is single-threaded, terminable and requests an 8-bit RGBA sensor render with camera WB and generic standard tone. Tests assert the worker/runtime boundary, not a browser decode of a camera file.
+- A local browser smoke test could not reach the Windows preview server through the available isolated browser. Real D5100/other-camera decoding, laptop and phone acceptance, memory behavior and offline install remain user-device checks after deployment.
+- Rollback: revert the separate FlashRaw app-integration commit and push the revert. No photo or recipe migration is required. Preserve the independent Nikon research checkpoint and private photo evidence.
+
+---
+
 # Web app verification — Open Foto Touch 0.3.3
 
 Date: 2026-12-01

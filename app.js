@@ -15,8 +15,8 @@
     temperature: [-100, 100], tint: [-100, 100], saturation: [-100, 100], sharpness: [0, 100]
   };
   const state = {
-    file: null, fileName: '', fileType: '', isNEF: false, sourceImage: null, previewBytes: null,
-    sourceBytes: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
+    file: null, fileName: '', fileType: '', isRaw: false, rawSource: '', rawWorker: null, sourceImage: null,
+    rawWorkerCancel: null, parsed: null, exifSegment: null, settings: { ...SETTINGS_DEFAULT },
     showOriginal: false, renderQueued: false, currentCanvas: null, loadGeneration: 0,
     rotation: 0, zoom: 1, panX: 0, panY: 0, pointers: new Map(), gesture: null,
     focusView: false, previousView: null, adjustmentsLocked: true,
@@ -169,47 +169,100 @@
     }
   }
 
+  function decodeRaw(file) {
+    if (state.rawWorkerCancel) state.rawWorkerCancel();
+    const worker = new Worker('raw-worker.mjs', { type: 'module' });
+    state.rawWorker = worker;
+    return new Promise((resolve, reject) => {
+      const timeout = setTimeout(() => finish(new Error('RAW development took too long. Try a smaller file or another browser.')), 90000);
+      function finish(error, frame) {
+        clearTimeout(timeout);
+        worker.terminate();
+        if (state.rawWorker === worker) state.rawWorker = null;
+        if (state.rawWorkerCancel === cancel) state.rawWorkerCancel = null;
+        if (error) reject(error); else resolve(frame);
+      }
+      const cancel = () => finish(new Error('RAW development cancelled.'));
+      state.rawWorkerCancel = cancel;
+      worker.onerror = event => finish(new Error(event.message || 'RAW decoder could not start.'));
+      worker.onmessage = event => {
+        const result = event.data;
+        if (result.error) finish(new Error(result.error));
+        else if (result.width > 0 && result.height > 0 && result.data instanceof ArrayBuffer) finish(null, result);
+        else finish(new Error('RAW decoder returned an invalid image.'));
+      };
+      worker.postMessage({ file });
+    });
+  }
+
+  async function decodeRawImage(file, generation) {
+    const frame = await decodeRaw(file);
+    if (generation !== state.loadGeneration) return null;
+    const pixels = new Uint8ClampedArray(frame.data);
+    const bitmap = await createImageBitmap(new ImageData(pixels, frame.width, frame.height));
+    if (generation !== state.loadGeneration) { bitmap.close(); return null; }
+    return bitmap;
+  }
+
   async function loadFile(file) {
     if (!file) return;
+    if (state.rawWorkerCancel) state.rawWorkerCancel();
     const generation = ++state.loadGeneration;
     setStatus('Opening photo…');
     $('fileName').textContent = file.name;
     try {
-      const arrayBuffer = await file.arrayBuffer();
-      if (generation !== state.loadGeneration) return;
       const ext = (file.name.split('.').pop() || '').toLowerCase();
-      const isNEF = ['nef', 'nrw', 'dng'].includes(ext);
-      let parsed, previewBytes;
-      if (isNEF) {
-        parsed = OpenFotoTouchCore.parseTiff(arrayBuffer, 0);
-        if (!parsed.preview || !parsed.preview.bytes) {
-          throw new Error('This RAW file could not be opened.');
+      const rawTypes = ['nef','nrw','dng','arw','sr2','srf','arq','cr2','cr3','crw','raf','rw2','rwl','orf','ori','pef','srw','mrw'];
+      const isRaw = rawTypes.includes(ext);
+      let parsed, previewBytes = null, rawFallback = '';
+      if (isRaw) {
+        const arrayBuffer = await file.arrayBuffer();
+        if (generation !== state.loadGeneration) return;
+        try {
+          parsed = OpenFotoTouchCore.parseTiff(arrayBuffer, 0);
+          if (parsed.preview && parsed.preview.bytes) previewBytes = new Uint8Array(parsed.preview.bytes);
+          if (previewBytes) {
+            const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
+            parsed.exifSegment = previewMeta.exifSegment || null;
+            const present = new Set((parsed.metadata || []).map(x => x.label));
+            for (const item of (previewMeta.metadata || [])) if (!present.has(item.label)) parsed.metadata.push(item);
+          }
+          parsed.preview = null;
+        } catch (_) {
+          parsed = { metadata: [], nikonSettings: [], exifSegment: null, preview: null };
         }
-        previewBytes = parsed.preview.bytes;
-        const previewMeta = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
-        parsed.exifSegment = previewMeta.exifSegment || null;
-        // If the NEF IFD did not provide a date or common shooting field, fill that gap from its embedded preview.
-        const present = new Set((parsed.metadata || []).map(x => x.label));
-        for (const item of (previewMeta.metadata || [])) {
-          if (!present.has(item.label)) parsed.metadata.push(item);
-        }
+        // Do not keep the full file-sized parser buffer alive while the decoder runs.
+        try { parsed.bytes = null; } catch (_) {}
       } else if (['jpg', 'jpeg'].includes(ext) || file.type === 'image/jpeg') {
+        const arrayBuffer = await file.arrayBuffer();
+        if (generation !== state.loadGeneration) return;
         previewBytes = new Uint8Array(arrayBuffer);
         parsed = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
       } else {
-        throw new Error('Unsupported file type. Open a JPEG or compatible RAW file.');
+        throw new Error('Unsupported file type. Open a JPEG or supported RAW file.');
       }
-      const image = await decodeJpeg(previewBytes);
+      let image;
+      if (isRaw) {
+        setStatus('Developing RAW…');
+        try {
+          image = await decodeRawImage(file, generation);
+          if (!image) return;
+        } catch (error) {
+          if (generation !== state.loadGeneration) return;
+          if (!previewBytes) throw error;
+          rawFallback = error.message || 'Sensor decoding was unavailable.';
+          image = await decodeJpeg(previewBytes);
+        }
+      } else image = await decodeJpeg(previewBytes);
       if (generation !== state.loadGeneration) { if (image.close) image.close(); return; }
 
       if (state.sourceImage && typeof state.sourceImage.close === 'function') state.sourceImage.close();
       state.file = file;
       state.fileName = file.name;
       state.fileType = ext.toUpperCase();
-      state.isNEF = isNEF;
+      state.isRaw = isRaw;
+      state.rawSource = isRaw ? (rawFallback ? 'embedded-preview' : 'sensor') : '';
       state.sourceImage = image;
-      state.previewBytes = new Uint8Array(previewBytes);
-      state.sourceBytes = new Uint8Array(arrayBuffer);
       state.parsed = parsed;
       state.exifSegment = parsed.exifSegment || null;
       state.settings = { ...SETTINGS_DEFAULT };
@@ -220,8 +273,8 @@
       renderLoadedState(file);
       renderPreview();
       setEnabled(true);
-      setStatus(isNEF ? 'RAW file opened' : 'JPEG opened');
-      showToast(isNEF ? 'RAW file opened' : 'Photo opened');
+      setStatus(isRaw ? (rawFallback ? 'RAW preview opened' : 'RAW developed') : 'JPEG opened');
+      showToast(isRaw ? (rawFallback ? 'Using embedded preview; sensor development was unavailable.' : 'RAW developed') : 'Photo opened');
     } catch (error) {
       if (generation !== state.loadGeneration) return;
       setStatus('Could not open photo');
@@ -235,12 +288,12 @@
     $('dropzone').classList.add('hidden');
     $('canvasShell').classList.remove('hidden');
     $('fileName').textContent = state.fileName;
-    $('fileType').textContent = state.isNEF ? `${state.fileType} · RAW` : `${state.fileType} · FULL IMAGE`;
+    $('fileType').textContent = state.isRaw ? `${state.fileType} · RAW` : `${state.fileType} · FULL IMAGE`;
     $('fileInfo').innerHTML = `<div class="k">Image size</div><div class="v">${state.sourceImage.width} × ${state.sourceImage.height}</div><div class="k">File size</div><div class="v">${formatBytes(file.size)}</div>`;
-    $('sourceHint').textContent = state.isNEF
-      ? 'RAW photo opened. The original file is never overwritten.'
+    $('sourceHint').textContent = state.isRaw
+      ? (state.rawSource === 'sensor' ? 'Sensor-derived RAW rendering. The source file is never overwritten.' : 'Embedded camera preview shown; sensor decoding was unavailable. The source file is never overwritten.')
       : 'Full-resolution JPEG editing. The original file is never overwritten.';
-    $('stageStatus').textContent = state.isNEF ? 'RAW' : 'JPEG';
+    $('stageStatus').textContent = state.isRaw ? (state.rawSource === 'sensor' ? 'RAW' : 'RAW PREVIEW') : 'JPEG';
     $('stageStatus').classList.remove('hidden');
     renderMetadata(state.parsed);
   }
@@ -471,7 +524,7 @@
       $('canvasShell').setAttribute('aria-label', `Photo preview at ${$('zoomValue').textContent}. Double-tap or double-click to switch between 100% and Fit. Use plus and minus to zoom and arrow keys to pan.`);
       $('beforeBtn').textContent = state.showOriginal ? 'Showing original' : 'Hold to compare';
       $('beforeBtn').setAttribute('aria-pressed', String(state.showOriginal));
-      $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isNEF ? 'RAW' : 'JPEG');
+      $('stageStatus').textContent = state.showOriginal ? 'ORIGINAL' : (state.isRaw ? (state.rawSource === 'sensor' ? 'RAW' : 'RAW PREVIEW') : 'JPEG');
     });
   }
 
@@ -686,7 +739,7 @@
   function saveRecipe() {
     if (!state.file) return;
     const recipe = {
-      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.12', rotation: state.rotation, crop: { ...state.crop },
+      format: 'open-foto-touch-recipe', version: 1, appVersion: '0.3.13', rotation: state.rotation, crop: { ...state.crop },
       sourceFile: state.fileName, sourceType: state.fileType,
       savedAt: new Date().toISOString(), settings: { ...state.settings }
     };
@@ -987,9 +1040,9 @@
   window.OpenFotoTouch = {
     loadArrayBuffer: async (name, buffer) => {
       const ext = (name.split('.').pop() || '').toLowerCase();
-      const isNEF = ['nef', 'nrw', 'dng'].includes(ext);
+      const isRaw = ['nef', 'nrw', 'dng'].includes(ext);
       let parsed, previewBytes;
-      if (isNEF) {
+      if (isRaw) {
         parsed = OpenFotoTouchCore.parseTiff(buffer, 0);
         if (!parsed.preview) throw new Error('This RAW file could not be opened.');
         previewBytes = parsed.preview.bytes;
@@ -1000,15 +1053,15 @@
         parsed = OpenFotoTouchCore.parseJpegMetadata(previewBytes);
       }
       const image = await decodeJpeg(previewBytes);
-      state.fileName = name; state.fileType = ext.toUpperCase(); state.isNEF = isNEF;
-      state.sourceImage = image; state.previewBytes = previewBytes; state.sourceBytes = new Uint8Array(buffer);
+      state.fileName = name; state.fileType = ext.toUpperCase(); state.isRaw = isRaw; state.rawSource = isRaw ? 'embedded-preview' : '';
+      state.sourceImage = image;
       state.parsed = parsed; state.exifSegment = parsed.exifSegment || null; state.settings = { ...SETTINGS_DEFAULT };
       state.rotation = 0; state.zoom = 1; state.panX = 0; state.panY = 0;
       clearEditHistory();
       renderLoadedState({ name, size: buffer.byteLength }); syncControls(); renderPreview(); setEnabled(true);
       return { width: image.width, height: image.height, camera: parsed.model || '', maker: parsed.nikonSettings || [] };
     },
-    getState: () => ({ fileName: state.fileName, isNEF: state.isNEF, width: state.sourceImage && state.sourceImage.width, height: state.sourceImage && state.sourceImage.height, rotation: state.rotation, settings: { ...state.settings }, metadata: state.parsed && state.parsed.metadata, maker: state.parsed && state.parsed.nikonSettings }),
+    getState: () => ({ fileName: state.fileName, isNEF: state.isRaw, isRaw: state.isRaw, width: state.sourceImage && state.sourceImage.width, height: state.sourceImage && state.sourceImage.height, rotation: state.rotation, settings: { ...state.settings }, metadata: state.parsed && state.parsed.metadata, maker: state.parsed && state.parsed.nikonSettings }),
     setSetting: (key, value) => updateFromControl(key, value)
   };
 })();

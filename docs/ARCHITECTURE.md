@@ -1,6 +1,6 @@
 # Architecture — Open Foto Touch
 
-Updated: 2026-12-02 · Describes implemented version **0.3.12**, with planned RAW stage boundaries
+Updated: 2026-12-02 · Describes implemented version **0.3.13**
 
 ## System boundary
 
@@ -25,7 +25,7 @@ flowchart LR
 
 ## Component responsibilities
 
-Planned RAW extension (laboratory only): keep `sensor decoder → camera rendering → user edits → export` as explicit stages. The decoder adapter remains replaceable; camera Picture Control/tone/sharpening interpretation must not be embedded in unrelated UI code. Version as-shot development state separately from user offsets and retain the ability to regenerate from original sensor bytes. Treat the original camera JPEG as a separately identified reference, never as proof that sensor rendering matched. The [paired-reference laboratory](../tools/raw-lab/README.md) runs outside the production build and now owns its decoding jobs in terminable workers. See [remaining fidelity gaps](RAW_CAMERA_REFERENCE.md).
+The production RAW baseline keeps `sensor decoder → generic rendering → user edits → export` as distinct stages. FlashRaw 0.5.3 runs in a terminable single-threaded module worker with strict corruption handling and embedded-preview fallback disabled. It requests recorded white balance, automatic demosaicing, no noise reduction and a generic standard tone. The app accepts only complete sensor output from that path. If decoding fails, the existing TIFF parser may supply an embedded JPEG fallback; the UI labels this **RAW PREVIEW**. The worker returns an 8-bit RGBA frame to the existing editing pipeline. Vendor camera rendering (Picture Control, sharpening, noise reduction, Active D-Lighting) is not implemented. The decoder files and adapter boundary are isolated under `vendor/flashraw` and `raw-worker.mjs` so a later backend can replace them. See [measured camera-fidelity gaps](RAW_CAMERA_REFERENCE.md).
 
 Independent processing research now includes portable custom-curve and profile-classification modules in `tools/raw-lab/research`, with synthetic fixtures and isolated reference probes. The intended architecture uses these as independent stages or improvements to interchangeable libraries; it does not require Nikon DLLs at application runtime. They are not imported by production. Built-in Vivid/color/ADL processing remains unresolved; see [current evidence and resume instructions](RAW_INDEPENDENT_NIKON.md).
 
@@ -34,26 +34,29 @@ Independent processing research now includes portable custom-curve and profile-c
 | `index.html` | DOM, metadata, original desktop styles, controls, file inputs and install-help dialog. Loads core, controller, then installation controller. |
 | `pwa.css` | Responsive overrides and install/update presentation. |
 | `core.js` | Browser/CommonJS `OpenFotoTouchCore`: TIFF/EXIF and selected Nikon MakerNote parsing, preview extraction, JPEG EXIF helpers and pixel transforms. |
-| `app.js` | DOM events, editing state, file reading, decoder selection, viewport preview/export, metadata display cleanup, sharpening, rotation, fullscreen and recipes. |
+| `app.js` | DOM events, editing state, file handling, RAW worker lifecycle, viewport preview/export, metadata display cleanup, sharpening, rotation, fullscreen and recipes. |
+| `raw-worker.mjs` | Terminable RAW decoding worker; rejects incomplete/preview output and transfers one decoded RGBA buffer to the UI. |
+| `vendor/flashraw/` | Pinned FlashRaw 0.5.3 browser runtime, SIMD/scalar WASM and redistribution licenses. No LibRaw package is in the production build. |
 | `pwa.js` | Install events/guidance, worker registration, offline status and consent-based reload. |
 | Manifest and icons | App identity, relative scope/start URL, standalone display, theme and installation images. |
 | `sw-template.js` | Worker source: verifies/caches a complete release, serves known assets and controls activation. |
-| `build-site.cjs` | Builds a ten-file app inventory plus the generated worker into `_site/`. |
+| `build-site.cjs` | Builds the app, RAW worker and pinned runtime files into a hash-verified offline inventory in `_site/`. |
 | `.github/workflows/pages.yml` | Tests, checks, builds and deploys `_site/` on main pushes/manual dispatch. |
 | Windows scripts | Separate per-user shortcut installer, update and uninstall route. |
 
 ## Loading and session state
 
-`app.js` keeps the selected file, filename/type, source/preview bytes, parsed metadata, retained EXIF, decoded image, settings and render/comparison flags in a closure. This is page memory, not localStorage, IndexedDB or server state.
+`app.js` keeps the selected File, filename/type, parsed metadata, retained EXIF, decoded image, settings and render/comparison flags in a closure. This is page memory, not localStorage, IndexedDB or server state.
 
 `loadFile()` increments a generation counter so an older asynchronous load cannot replace a newer selection. It reads `File.arrayBuffer()` and selects a path by extension/type:
 
-1. JPEG: retain bytes and read available EXIF with `parseJpegMetadata()`.
-2. NEF/NRW/DNG: use `parseTiff()` to locate an embedded JPEG and inspect metadata; fill missing common fields from preview EXIF when available.
-3. Decode through `createImageBitmap()` with orientation handling, falling back to an `Image`/object URL path when that API is unavailable.
-4. Close the old bitmap when supported, install new state, reset settings, populate the UI and enable editing/export.
+1. JPEG: read available EXIF with `parseJpegMetadata()` and decode with browser image APIs.
+2. Supported RAW extensions: attempt TIFF metadata/preview extraction where the current parser recognizes the container. The parser's embedded preview is retained only as a fallback.
+3. Send the original `File` to a module worker. FlashRaw 0.5.3 is initialized single-threaded, uses the SIMD WASM where supported (scalar otherwise), and decodes with strict corruption handling. The worker rejects preview-source/incomplete frames and returns an 8-bit RGBA sensor-derived render.
+4. The page creates an `ImageBitmap` from the transferred frame and feeds it to the same crop, adjustment, zoom, analysis and JPEG-export path as other images. A generation counter prevents stale selections replacing a newer file; replacing an active load terminates its worker. Decoding has a 90-second deadline.
+5. If RAW development fails but the TIFF parser found a valid preview, open that preview and explicitly label it **RAW PREVIEW**. Otherwise show the decoder error. Do not silently call a preview sensor output.
 
-The `isNEF` flag represents all supported RAW-container extensions; the UI labels them generically as RAW. No RAW sensor decoding occurs. Compatibility depends on recognized file layouts and needs genuine camera samples.
+The `isRaw` state distinguishes RAW inputs; format extensions come from FlashRaw's broader parser support and do not promise compatibility with every model/encoding. This first integration is not a high-bit-depth pipeline. RAW output starts as 8-bit RGBA, with generic rendering controls; it does not reproduce manufacturer processing. Keep the embedded-JPEG fallback distinct in status and source hints.
 
 The UI uses generic RAW wording. It does not describe the current internal embedded-JPEG path. Photo details pass through `removeManufacturerNames()` before rendering: common manufacturer names are removed from labels and values, while useful model identifiers and technical camera fields are retained. MakerNote field names are normalized the same way, so entries such as ISO remain readable and MakerNote version is preserved. The parser and export metadata are not modified.
 
@@ -69,7 +72,7 @@ Desktop sidebar toggles add one of three classes to the workspace for photo-deta
 
 Full-screen review first resets only the view to Fit and remembers the prior zoom/pan. The app requests the browser Fullscreen API for the app shell; if unavailable or rejected, a fixed-position CSS focus view fills the available viewport. Both modes hide sidebars, global navigation and footer, while keeping a compact overlay toolbar and exit button. The `fullscreenchange` handler restores the prior view after Escape or browser exit. The photo's edits and rotation are unchanged.
 
-Export uses `renderToCanvas()` without a size cap to process the entire decoded source, then applies the selected rotation before JPEG encoding. Zoom and pan do not affect export framing. The JPEG is encoded at quality 0.94, retained EXIF APP1 is reinserted with orientation normalized, and `<stem>_edited.jpg` is downloaded. For RAW inputs, full dimensions mean the embedded preview, not sensor resolution. Original files are not overwritten.
+Export uses `renderToCanvas()` without a size cap to process the entire decoded source, then applies the selected rotation before JPEG encoding. Zoom and pan do not affect export framing. The JPEG is encoded at quality 0.94, retained EXIF APP1 is reinserted with orientation normalized, and `<stem>_edited.jpg` is downloaded. For sensor-developed RAW inputs, dimensions follow FlashRaw's rendered frame; if the app used its embedded-preview fallback, export dimensions follow that preview. Original files are not overwritten.
 
 There is no high-bit-depth/scene-linear RAW processing, ICC-aware color management, lens correction or noise-reduction pipeline. Full-dimension export and sharpening allocate several canvas/pixel buffers on the main thread; large inputs can cause stalls or memory pressure.
 
@@ -81,7 +84,7 @@ Saved `.rpd.json` files use this structure (settings abbreviated):
 {
   "format": "open-foto-touch-recipe",
   "version": 1,
-  "appVersion": "0.3.12",
+  "appVersion": "0.3.13",
   "rotation": 90,
   "sourceFile": "example.jpg",
   "sourceType": "JPG",
@@ -127,7 +130,7 @@ checkout -> npm test -> npm run check -> npm run build
          -> configure Pages -> upload _site -> deploy Pages
 ```
 
-Workflow permissions are `contents: read`, `pages: write` and `id-token: write`. The `github-pages` concurrency group cancels older in-progress runs. The application requires no runtime dependencies or application secrets.
+Workflow permissions are `contents: read`, `pages: write` and `id-token: write`. The `github-pages` concurrency group cancels older in-progress runs. No application secrets or root npm runtime install are needed; FlashRaw 0.5.3 browser/WASM files are version-pinned in the repository with licenses.
 
 Develop and commit in `C:\Repos\open-foto-touch`, push through normal Git, then verify workflow success and the live release. Keep generated output untracked. A reviewed revert and push rebuilds the selected source as another deployment. There is no in-app rollback button, and a full production rollback drill has not yet been performed.
 

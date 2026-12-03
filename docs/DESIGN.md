@@ -1,12 +1,12 @@
 # Design — Open Foto Touch
 
-Updated: 2026-12-02 · Describes implemented version **0.3.12**, with planned RAW baseline notes
+Updated: 2026-12-02 · Describes implemented version **0.3.13**
 
 ## Purpose and principles
 
 **Open Foto Touch — Fast Photo Editor** helps people make everyday photo corrections quickly, using a small set of controls and local file processing. The primary flow is **open a photo, adjust, then export a new JPEG or save a recipe**.
 
-The original specialist use case is a Nikon D5100 workflow. Genuine RAW development is a future milestone: today's RAW-container workflow edits an embedded JPEG preview. Keep that distinction visible when explaining input type, image dimensions and export quality.
+The original specialist use case is a Nikon D5100 workflow. Version 0.3.13 adds a generic sensor-derived RAW baseline. It does not reproduce vendor-specific in-camera rendering; clearly distinguish full sensor output from the embedded-preview fallback.
 
 - Preserve the exact name and tagline; favor a focused editor over feature accumulation.
 - Preserve originals and make saving explicit.
@@ -17,12 +17,12 @@ The original specialist use case is a Nikon D5100 workflow. Genuine RAW developm
 
 ## Primary flows
 
-Planned RAW baseline (not implemented in the production UI): reproduce the camera's recorded as-shot appearance and compare it with an original camera JPEG. Preserve camera processing settings separately from subsequent user adjustment offsets. Reset must restore the as-shot baseline, not an arbitrary generic decoder rendering. Display recorded camera settings without pretending unsupported controls have been applied. A camera JPEG reference view must remain distinct from sensor-derived development. Keep comparison controls compact and reuse the existing inspection workspace. See [the isolated fidelity results](RAW_CAMERA_REFERENCE.md).
+RAW baseline: develop supported sensor data locally with recorded white balance and a generic standard tone, then layer existing adjustments on that render. Reset restores this generic render. Do not label it camera-matched or imply Nikon Picture Control, sharpening, noise reduction or Active D-Lighting has been applied. If decoding fails and a known embedded preview exists, identify it as **RAW PREVIEW**. The future fidelity target remains the original camera JPEG; see [the isolated comparisons](RAW_CAMERA_REFERENCE.md).
 
 | Flow | Implemented behavior |
 | --- | --- |
 | Start | Empty photo stage with Choose photo; export, save and comparison controls are disabled until loading succeeds. |
-| Open | File picker or drag/drop accepts JPEG and supported TIFF-based NEF/NRW/DNG containers. The app shows decoded dimensions and available metadata. |
+| Open | File picker or drag/drop accepts JPEG and FlashRaw-supported RAW formats. Compatible RAW files are sensor-developed; failed sensor decoding uses an explicitly labeled embedded preview when available. The app shows decoded dimensions and available metadata. |
 | Adjust | Controls update the preview. Numeric values show current adjustments; changing a control exits original-comparison mode. |
 | Lock edits | Lock starts checked to protect touch users from accidental slider changes while scrolling. Uncheck it to edit; undo/redo remain explicit actions. |
 | Inspect detail | Fit, 100%, stepped zoom, wheel zoom and keyboard +/- controls magnify the preview. Desktop users can drag to pan; touch users can pinch to zoom and drag to pan. The viewport is rendered from the decoded source at device-pixel resolution. |
@@ -31,7 +31,7 @@ Planned RAW baseline (not implemented in the production UI): reproduce the camer
 | Undo/redo | Undo and Redo reverse the most recent adjustment, tone preset, reset, rotation or recipe load. A continuous slider drag is one history step. History is in memory, bounded to 50 edits, and resets when a different photo is opened. |
 | Review full screen | Full screen hides the top bar, sidebars and footer, fits the edited photo to the screen, and leaves a small preview toolbar with an exit control. It restores the prior zoom/pan when leaving. |
 | Reset | Reset edits/Reset all restore default settings. |
-| Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions and includes the selected rotation. For RAW input, these are the embedded preview dimensions. Zoom and pan do not crop the export. |
+| Export | Export JPEG downloads `<name>_edited.jpg` at decoded source dimensions and includes the selected rotation. Sensor-developed RAW output uses the decoded frame dimensions; preview fallback uses preview dimensions. Zoom and pan do not crop the export. |
 | Continue later | Save recipe downloads `<name>.rpd.json`. Reopen the source, then load the recipe to reapply settings. The recipe does not contain the photo. |
 | Install | Install app invokes the browser's native prompt when available, or shows installation guidance. |
 | Work offline | After Ready offline, the cached editor can reopen without a connection and edit locally selected files. |

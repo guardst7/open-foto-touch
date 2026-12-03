@@ -91,6 +91,9 @@ test('manifest resolves the app identity, launch URL, scope and full-size PNG ic
 test('offline build covers page dependencies without publishing source, tests or installers', () => {
   const html = fs.readFileSync(path.join(temporary, 'index.html'), 'utf8');
   const names = new Set(built.inventory.map(([name]) => name));
+  for (const name of ['raw-worker.mjs', 'vendor/flashraw/browser.js', 'vendor/flashraw/flashraw_simd.wasm', 'vendor/flashraw/flashraw.wasm', 'vendor/flashraw/LICENSE-MIT', 'vendor/flashraw/LICENSE-APACHE']) {
+    assert.ok(names.has(name), `${name} must be available in the offline release`);
+  }
   for (const match of html.matchAll(/(?:src|href)="([^"#]+)"/g)) assert.ok(names.has(match[1]), match[1]);
   for (const [name, digest] of built.inventory) assert.equal(hash(fs.readFileSync(path.join(temporary, name))), digest);
   for (const name of ['tests', 'install.ps1', 'sw-template.js', 'README.md', 'build-site.cjs']) {

@@ -1,29 +1,30 @@
 # Developer handoff — Open Foto Touch
 
-Updated: 2026-12-02 · Current application version: **0.3.12**
+Updated: 2026-12-02 · Current application version: **0.3.13**
 
 ## Current state
 
-**Active RAW direction:** [independent Nikon processing findings and resume checklist](RAW_INDEPENDENT_NIKON.md). The user wants to use installed Nikon code as a reference to build independent code or improve a swappable existing library, not ship/load Nikon DLLs in the app. Standalone curve evaluation and profile selection are now preserved under `tools/raw-lab/research`, with synthetic fixtures and reproducible probes. 56 repository tests pass. Built-in Vivid color/tone/ADL rendering is still incomplete. Resume the table-generator investigation documented there; do not restart the earlier native-bridge/SDK acquisition route. Complete private evidence remains outside Git, with its location documented in that report.
+**Active RAW direction:** implement and accept a generic sensor-derived RAW baseline before returning to Nikon-specific research. Version 0.3.13 now integrates FlashRaw 0.5.3 in an isolated worker; see [integration comparison and remaining validation](RAW_COMPARISON.md). The prior LibRaw/FlashRaw and camera-JPEG comparisons already exist; do not repeat them. Nikon reverse-engineering is paused and checkpointed in [the independent-processing handoff](RAW_INDEPENDENT_NIKON.md). Full photo-derived evidence remains private; preserve `C:\Media` originals.
 
-Nikon rendering update: [six ViewNX TIFF reference comparisons and SDK feasibility](RAW_NIKON_RENDERING.md). Nikon's recorded-settings exports reduced average camera-JPEG RGB mismatch to 3.82 versus FlashRaw standard's 7.38, without exact equality. All original and derived files passed integrity checks. The optional fourth reference pane/importer stays in the isolated lab; 47 repository tests pass. SDK license restrictions require review before acceptance/download; native platform/API compatibility is not yet proven. No SDK terms were accepted and no production assets changed.
+Nikon rendering research: [six ViewNX TIFF reference comparisons and SDK feasibility](RAW_NIKON_RENDERING.md). Nikon's recorded-settings exports reduced average camera-JPEG RGB mismatch to 3.82 versus FlashRaw standard's 7.38, without exact equality. These are historical lab findings; they are not the current production baseline. No SDK terms were accepted and no Nikon SDK is an app dependency.
 
-Camera fidelity update: [the paired-reference results](RAW_CAMERA_REFERENCE.md) use six original RAW+JPEG captures from the user-designated collection. FlashRaw standard has lower average mismatch, but Vivid, sharpening, NR and Active D-Lighting compatibility remain unimplemented/unverified. Do not equate preferred brightness or successful decoding with camera-as-shot fidelity. The lab now provides aligned full-resolution reference panes and worker cancellation; production remains unchanged.
+Camera fidelity research: [the paired-reference results](RAW_CAMERA_REFERENCE.md) use six original RAW+JPEG captures from the user-designated collection. FlashRaw standard has lower average mismatch, but Vivid, sharpening, NR and Active D-Lighting compatibility remain unimplemented/unverified. Do not equate preferred brightness or successful decoding with camera-as-shot fidelity. The lab provides aligned full-resolution reference panes and worker cancellation.
 
-RAW research update: [12-file LibRaw/FlashRaw comparison](RAW_COMPARISON.md) and [isolated harness instructions](../tools/raw-lab/README.md). FlashRaw is the leading candidate based on successful sensor agreement, observed performance and the user's preferred starting render. Production remains unchanged. Preserve the separate decoder adapter and the annotated local rollback tag `raw-lab-baseline-0.3.12`; keep all private sample/report files outside Git.
+RAW decoder comparison: [12-file LibRaw/FlashRaw comparison](RAW_COMPARISON.md) and [isolated harness instructions](../tools/raw-lab/README.md). FlashRaw led this limited evaluation and is now the initial app backend. Keep the private sample/report files outside Git.
 
-**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.12 adds Undo/Redo, press-and-hold original comparison and a Lock checkbox for adjustment controls, alongside brand-neutral UI wording, collapsible desktop sidebars and a full-screen photo review mode. It includes source-resolution zoom inspection, touch pinch/pan and 90° rotation. **It is not a full RAW developer.**
+**Open Foto Touch — Fast Photo Editor** is a free, minimalist, local-first browser photo editor. Version 0.3.13 adds a generic 8-bit RAW sensor-render path through FlashRaw, with an explicit embedded-preview fallback; it does not reproduce a camera's complete in-camera processing. It also includes Undo/Redo, lockable controls, collapsible desktop sidebars, full-screen review, source-resolution zoom, touch pinch/pan and 90° rotation.
 
 | Item | Current state |
 | --- | --- |
 | Working repository | `C:\Repos\open-foto-touch` |
 | Remote | https://github.com/guardst7/open-foto-touch |
 | Production | https://guardst7.github.io/open-foto-touch/ |
-| Immediately previous published app commit (0.3.2) | `41377d6a607242b8f49364edce823cdab6eb5918` |
-| Previous successful deployment | https://github.com/guardst7/open-foto-touch/actions/runs/46747400556 |
+| Production app before this feature | 0.3.12, build release `b1384f5bdeef4beede3e` |
+| Local HEAD before this feature | `334b38a` (five local commits ahead of origin) |
+| Current local production baseline before RAW integration | `334b38a` plus earlier local research commits |
 | Hosting | GitHub Pages, configured to GitHub Actions |
 | Build output | `_site/`, generated and Git-ignored |
-| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.12 |
+| Prebuilt Windows installer ZIP | Still 0.3.0; not rebuilt for 0.3.13 |
 | License | No software license selected |
 
 Read [DESIGN.md](DESIGN.md) for user flows and interface decisions, [ARCHITECTURE.md](ARCHITECTURE.md) for implementation, and [TEST_REPORT.md](../TEST_REPORT.md) for evidence and verification limits.
@@ -92,6 +93,7 @@ Recipes use `open-foto-touch-recipe`, version 1. Continue accepting `photo-desk-
 | Offline worker and static build | `sw-template.js`, `build-site.cjs` |
 | Publishing | `.github/workflows/pages.yml` |
 | Tests | `tests/core.test.cjs`, `tests/package.test.cjs`, `tests/pwa.test.cjs` |
+| RAW decoder worker | `raw-worker.mjs` and pinned `vendor/flashraw` runtime |
 | Separate Windows shortcut installer | `install.ps1`, `install.cmd`, uninstall scripts and `start.cmd` |
 
 ## Development and publication
@@ -106,7 +108,7 @@ npm run build
 python -m http.server 8000 --directory _site
 ```
 
-Open `http://localhost:8000/` to preview the built offline app; stop the server when finished. There are no npm runtime dependencies. Node.js 18+ is declared; CI uses Node.js 22. Python is optional preview tooling; regenerating the synthetic fixtures separately requires Pillow.
+Open `http://localhost:8000/` to preview the built offline app; stop the server when finished. CI needs no root npm runtime installation; the pinned FlashRaw browser/WASM assets are vendored with their licenses. Node.js 18+ is declared; CI uses Node.js 22. Python is optional preview tooling; regenerating synthetic fixtures separately requires Pillow.
 
 Review and commit intended changes locally, then push. A push to `main` runs tests, syntax checks, build and Pages deployment. Confirm workflow success and the intended live app/offline readiness before reporting publication. Keep `_site/` untracked and do not edit generated worker build data manually.
 
@@ -127,7 +129,7 @@ Physical iOS/Android installation, installed standalone windows, large-image mem
 
 ## Windows package boundary
 
-The hosted PWA is the recommended 0.3.12 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Current installer source identifies 0.3.12 and copies the additional web files; no replacement ZIP or signed `.exe`/`.msi` has been produced.
+The hosted PWA is the recommended 0.3.13 installation. `release/Open_Foto_Touch_0.3.0_Windows_Installer.zip` is still the older package. Installer source copies the worker/runtime, but its current `file://` launch may block module workers; use the hosted PWA for sensor RAW rendering until that desktop launch route is verified. No replacement ZIP or signed `.exe`/`.msi` has been produced.
 
 ## Rollback plan
 
@@ -135,10 +137,18 @@ This feature adds only in-memory edit history and UI controls; it changes no pho
 
 The PowerShell setup uses `%LOCALAPPDATA%\Programs\Open Foto Touch`, browser shortcuts and the per-user `OpenFotoTouch` uninstall key. It stages replacement files and attempts rollback on promotion failure. Legacy cleanup recognizes Photo Desk Editor and Nikon Photo Desk and preserves unexpected files in legacy folders. Preserve these boundaries. Installation, repair, migration and uninstall still require Windows 10/11 lifecycle testing.
 
+## Current RAW release verification and rollback
+
+Version 0.3.13 adds FlashRaw 0.5.3, single-threaded in `raw-worker.mjs`, using recorded WB, standard generic tone, strict complete sensor output, and an 8-bit RGBA frame. The worker can be terminated by selecting a new file and has a 90-second deadline. TIFF metadata/preview parsing is best-effort. On sensor-decode failure a recognized embedded preview may be used and is labeled **RAW PREVIEW**. The worker and selected WASM/JS assets are included in the hash-verified offline service-worker inventory with both third-party licenses. FlashRaw is the only RAW runtime in production; LibRaw remains lab-only.
+
+Acceptance still required on the deployed laptop and phone: D5100 NEF, representative ARW/CR2/CR3/DNG, full-size 100% detail, existing controls/crop/rotation/export, preview fallback, replacement-file cancellation, repeated loads, offline install/update and memory behavior. The existing camera-JPEG measurements do not mean Nikon-matched settings are implemented. Do not claim support for every extension/model from the picker list. App-specific tests/build and deployment are tracked in the release commit/Actions run after publishing.
+
+Rollback: revert only the FlashRaw integration commit and push the revert; Pages and the hash-verified service worker publish a complete prior asset set. No image, recipe or preset migration is added. The preintegration 0.3.12 baseline is tagged `raw-lab-baseline-0.3.12` at `63e34f234ff1cdd1cae085ecda08f9b36f70ca78`. Nikon coefficient-generator research is preserved and paused; resume the exact next task in [RAW_INDEPENDENT_NIKON.md](RAW_INDEPENDENT_NIKON.md).
+
 ## Next work, in priority order
 
-1. Continue independent camera-processing discovery from [the saved trace and next steps](RAW_INDEPENDENT_NIKON.md). Original D5100 RAW/JPEG and Nikon TIFF references have already been selected and compared; do not repeat their preparation or modify originals.
-2. Preserve interchangeable decoder and camera-rendering boundaries. Establish recorded-setting fidelity, input spaces and processing order, then validate browser/mobile memory, cancellation and export before production integration. Keep the embedded-preview fallback available.
+1. Complete the integration verification and physical laptop/phone acceptance listed above. Keep all source photos untouched and private.
+2. Revisit Nikon processing discovery from [the paused handoff](RAW_INDEPENDENT_NIKON.md) after the user accepts the generic RAW baseline. Existing D5100 RAW/JPEG and Nikon TIFF comparisons are complete; do not repeat their preparation.
 3. Strengthen recipe round trips, source identity and source-mismatch handling while retaining legacy format support.
 4. Validate installation, reopening, local-file editing, exports and updates on real Android/iOS devices and desktop standalone windows. Profile large images.
 5. Verify multi-window update consent, interrupted deployments, storage eviction and a deployed rollback.

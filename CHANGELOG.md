@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.3.13 — 2026-12-02
+
+- Adds an initial FlashRaw-based, full-resolution sensor render for supported RAW camera files, developed in a terminable single-threaded worker.
+- Keeps the existing embedded-JPEG preview as an explicitly identified fallback when sensor decoding fails.
+- Includes FlashRaw 0.5.3 browser/WASM runtime and both redistribution licenses in the offline app package. This generic baseline does not reproduce Nikon Picture Control, sharpening, noise reduction or Active D-Lighting.
+- Preserves the existing crop, rotation, adjustment, recipe and JPEG export flows over the decoded RAW render.
+
 ## 0.3.12 — 2026-12-01
 
 - Added keyboard shortcuts for Undo/Redo, hold-to-compare, rotation, full screen and zoom, with a compact Shortcuts reference in the footer.

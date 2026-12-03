@@ -10,7 +10,7 @@ test('current application branding is Open Foto Touch — Fast Photo Editor', ()
   const html = read('index.html');
   assert.match(html, /<title>Open Foto Touch — Fast Photo Editor<\/title>/);
   assert.match(html, /OPEN FOTO TOUCH/);
-  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.12/);
+  assert.match(html, /FAST PHOTO EDITOR · VERSION 0\.3\.13/);
   assert.match(html, /name="application-name" content="Open Foto Touch"/);
   assert.match(html, /assets\/open-foto-touch\.svg/);
   assert.match(html, /Additional camera data/);
@@ -34,7 +34,7 @@ test('new adjustment recipe ID is saved while both previous IDs remain readable'
   assert.match(app, /'photo-desk-editor-recipe'/);
   assert.match(app, /'nikon-photo-desk-recipe'/);
   assert.match(app, /This is not a supported Open Foto Touch recipe/);
-  assert.match(app, /appVersion: '0\.3\.12'/);
+  assert.match(app, /appVersion: '0\.3\.13'/);
   assert.match(app, /rotation: state\.rotation/);
   assert.match(app, /\[0, 90, 180, 270\]/);
 });
@@ -70,7 +70,7 @@ test('desktop sidebars collapse independently and photo supports fullscreen revi
 test('Windows installer installs current brand and migrates both previous product folders', () => {
   const installer = read('install.ps1');
   assert.match(installer, /\$productName = 'Open Foto Touch'/);
-  assert.match(installer, /\$productVersion = '0\.3\.12'/);
+  assert.match(installer, /\$productVersion = '0\.3\.13'/);
   assert.match(installer, /Join-Path \$programsRoot \$productName/);
   assert.match(installer, /already installed\. Updating\/repairing/);
   assert.match(installer, /\.staging/);
@@ -96,13 +96,29 @@ test('uninstaller targets only the current application install and shortcuts', (
 test('project metadata and repository target match the chosen project folder', () => {
   const pkg = JSON.parse(read('package.json'));
   assert.equal(pkg.name, 'open-foto-touch');
-  assert.equal(pkg.version, '0.3.12');
+  assert.equal(pkg.version, '0.3.13');
   assert.match(read('PROJECT_SETUP.md'), /https:\/\/github\.com\/guardst7\/open-foto-touch\.git/);
   assert.match(read('PROJECT_SETUP.md'), /folder named exactly `open-foto-touch`/);
 });
 
 test('all required installer payload files exist', () => {
-  for (const name of ['index.html', 'core.js', 'app.js', 'README.md', 'uninstall.ps1', 'version.txt', 'assets/open-foto-touch.svg', 'assets/open-foto-touch.ico']) {
+  for (const name of ['index.html', 'core.js', 'app.js', 'raw-worker.mjs', 'vendor/flashraw/browser.js', 'vendor/flashraw/flashraw_simd.wasm', 'vendor/flashraw/flashraw.wasm', 'vendor/flashraw/LICENSE-MIT', 'vendor/flashraw/LICENSE-APACHE', 'README.md', 'uninstall.ps1', 'version.txt', 'assets/open-foto-touch.svg', 'assets/open-foto-touch.ico']) {
     assert.ok(fs.statSync(path.join(root, name)).isFile(), `${name} should exist`);
   }
+});
+
+test('RAW sensor decoding stays isolated and packages its pinned offline runtime', () => {
+  const worker = read('raw-worker.mjs');
+  const build = read('build-site.cjs');
+  assert.match(worker, /from '\.\/vendor\/flashraw\/browser\.js'/);
+  assert.match(worker, /threads: false/);
+  assert.match(worker, /corruptionPolicy: 'strict', previewFallback: false/);
+  assert.match(worker, /whiteBalance: 'as-shot'/);
+  assert.match(worker, /output: 'rgba8'/);
+  assert.match(worker, /frame\.source !== 'sensor' \|\| frame\.incomplete/);
+  for (const file of ['flashraw_simd.wasm', 'flashraw.wasm', 'LICENSE-MIT', 'LICENSE-APACHE']) {
+    assert.match(build, new RegExp(`vendor/flashraw/${file.replace('.', '\\.')}`));
+  }
+  assert.match(read('app.js'), /new Worker\('raw-worker\.mjs', \{ type: 'module' \}\)/);
+  assert.match(read('app.js'), /RAW PREVIEW/);
 });
