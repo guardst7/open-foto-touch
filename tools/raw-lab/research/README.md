@@ -16,7 +16,7 @@ The curve output is a normalized scalar, before separately determined output-ran
 
 ## Reproduce native reference probes on the research Windows machine
 
-These optional probes invoke scoped internal helpers in separate, timeout-bounded processes. They require the exact inspected ViewNX 2 module fingerprints and installed dependencies; they refuse different binaries. They use synthetic inputs only, never open photos, never attach to ViewNX and never modify its settings. This is research tooling, not an app dependency or a general interface guarantee.
+These optional probes invoke scoped internal helpers in separate, timeout-bounded processes. They require the exact inspected ViewNX 2 module fingerprints and installed dependencies; they refuse different binaries. They use synthetic inputs only, never open photos, never attach to ViewNX and never modify its settings. This is research tooling, not an app dependency or a general interface guarantee. `nikon-coefficient-oracle.py` captures the first 257-coefficient table generator; its full private output includes stock basis arrays and must stay outside Git.
 
 From this directory:
 
@@ -25,6 +25,7 @@ $env:OPEN_FOTO_RAW_RESEARCH_STATE = Join-Path $env:LOCALAPPDATA ("OpenFotoTouchR
 python native/nikon-tone-oracle.py
 python native/nikon-curve-oracle.py
 python native/nikon-profile-oracle.py
+python native/nikon-coefficient-oracle.py
 python -m unittest discover -s native -p '*_test.py'
 ```
 
