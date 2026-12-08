@@ -2,6 +2,7 @@
   "name": "open-foto-touch",
   "version": "0.3.14",
   "private": true,
+  "license": "PolyForm-Strict-1.0.0",
   "description": "Open Foto Touch — Fast Photo Editor. A lightweight, local-first photo editor prototype.",
   "scripts": {
     "test": "node --test",

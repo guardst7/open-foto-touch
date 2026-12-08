@@ -23,6 +23,7 @@ function build(output = path.join(root, '_site')) {
     fs.mkdirSync(path.dirname(target), { recursive: true });
     fs.writeFileSync(target, bytes);
   }
+  fs.copyFileSync(path.join(root, 'LICENSE'), path.join(output, 'LICENSE'));
   return { release, output, inventory };
 }
 

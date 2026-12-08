@@ -72,6 +72,12 @@ python -m http.server 8000
 
 Then open `http://localhost:8000` in a modern browser. The app has no backend, account, telemetry, or cloud-upload feature. The browser reads selected files locally.
 
+## Licensing
+
+Open Foto Touch is free to download, install and use for noncommercial purposes. The source code is publicly available, but modification, redistribution and commercial exploitation are not authorized under the PolyForm Strict License 1.0.0.
+
+See the [PolyForm Strict License 1.0.0](LICENSE). Third-party components remain governed by their respective licenses.
+
 ## GitHub repository
 
 Intended repository remote:
