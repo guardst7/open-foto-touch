@@ -76,7 +76,10 @@ function harness({ release = built.release, corrupt = false, offline = false } =
 
 test('manifest resolves the app identity, launch URL, scope and full-size PNG icons at a project subpath', () => {
   const manifest = JSON.parse(fs.readFileSync(path.join(root, 'manifest.webmanifest')));
-  for (const field of ['id', 'scope', 'start_url']) assert.equal(new URL(manifest[field], scope).href, scope);
+  const start = new URL(manifest.start_url, scope);
+  assert.equal(start.href, scope);
+  assert.equal(new URL(manifest.scope, scope).href, scope);
+  assert.equal(new URL(manifest.id, start.origin).href, new URL('/open-foto-touch/', start.origin).href);
   assert.equal(manifest.display, 'standalone');
   for (const size of [192, 512]) {
     const icon = manifest.icons.find(icon => icon.sizes === `${size}x${size}`);
